@@ -3,7 +3,7 @@ using SimpleAuctions.Models;
 
 namespace SimpleAuctions.Repositories;
 
-public class AuctionRepository(IConfiguration configuration)
+public class AuctionRepository(IConfiguration configuration) : IAuctionRepository
 {
     private readonly string connectionString = configuration.GetConnectionString("AuctionDatabase")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase.");
