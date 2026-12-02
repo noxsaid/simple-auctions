@@ -8,7 +8,7 @@ public static class AuctionEndpoints
     public static void MapAuctionEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auctions");
-        group.MapGet("", async (AuctionRepository repository) => Results.Ok(await repository.GetAll()));
+        group.MapGet("", GetAllAuctions);
         group.MapGet("/{id:int}", async (int id, AuctionRepository auctions, BidRepository bids) =>
         {
             var auction = await auctions.GetById(id);
@@ -34,5 +34,12 @@ public static class AuctionEndpoints
             var auction = await repository.Create(data.Name.Trim(), data.EndTime, sellerId.Value);
             return Results.Created($"/api/auctions/{auction.Id}", auction);
         });
+    }
+
+    // method for unit test 
+    public static async Task<IResult> GetAllAuctions(IAuctionRepository repository)
+    {
+        var auctions = await repository.GetAll();
+        return Results.Ok(auctions);
     }
 }
