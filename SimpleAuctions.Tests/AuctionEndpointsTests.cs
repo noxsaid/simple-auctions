@@ -81,4 +81,41 @@ public class AuctionEndpointsTests
         // makes sure create() was never called on the fake database with default as placeholders
         await fakeRepo.DidNotReceiveWithAnyArgs().Create(default!, default, default);
     }
+
+    // test runs once for each InlineData row
+
+    // empty car name
+    // space only car name
+    // boundary value. 201 characters
+    // EndTime in the past. -1
+    [Theory]
+    [InlineData("", 1)]
+    [InlineData("   ", 1)]       
+    [InlineData("OVER_200", 1)]   
+    [InlineData("Volvo 850", -1)]  
+    public async Task CreateAuction_InvalidInput_ReturnsBadReq(string rawName, int daysOffset)
+    {
+        // build invalid input, creates a 201 char string for the "OVER_200" test
+        var fakeRepo = Substitute.For<IAuctionRepository>();
+        string name;
+        if (rawName == "OVER_200")
+        {
+            name = new string('A', 201);
+        }
+        else
+        {
+            name = rawName;
+        }
+        var input = new CreateAuctionDto(name, DateTimeOffset.UtcNow.AddDays(daysOffset));
+
+        // logged in userId 7 tries to create the invalid auction
+        IResult result = await AuctionEndpoints.CreateAuction(input, 7, fakeRepo);
+
+        // verify 400 Bad Request
+        var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
+        Assert.Equal(StatusCodes.Status400BadRequest, status.StatusCode);
+
+        // makes sure create() was never called on the fake database, with default as placeholders
+        await fakeRepo.DidNotReceiveWithAnyArgs().Create(default!, default, default);
+    }
 }
