@@ -27,7 +27,7 @@ public static class AuctionEndpoints
         
         //extracted userId here,reads userId from the session here so CreateAuction can be unit tested without mocking httpContext
         group.MapPost("", async (CreateAuctionDto data, HttpContext context, IAuctionRepository repository) =>
-        CreateAuction(data, context.Session.GetInt32("UserId"), repository));
+        await CreateAuction(data, context.Session.GetInt32("UserId"), repository));
     }
 
     // method for unit test 
