@@ -11,7 +11,7 @@ public static class UserEndpoints
 {
     public static void MapUserEndpoints(this WebApplication app)
     {
-        app.MapPost("/api/users", async (CreateUserDto data, UserRepository repository,
+        app.MapPost("/api/users", async (CreateUserDto data, IUserRepository repository,
             IPasswordHasher<User> hasher) =>
         {
             string email = data.Email?.Trim().ToLowerInvariant() ?? "";
@@ -31,7 +31,7 @@ public static class UserEndpoints
             }
         });
         // Endast egen användare; inga lösenordshashar i API-svaren.
-        app.MapGet("/api/users/{id:int}", async (int id, HttpContext context, UserRepository repository) =>
+        app.MapGet("/api/users/{id:int}", async (int id, HttpContext context, IUserRepository repository) =>
         {
             int? userId = context.Session.GetInt32("UserId");
             if (userId is null) return Results.Unauthorized();
