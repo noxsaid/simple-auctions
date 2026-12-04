@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Http;
 using NSubstitute;
+using SimpleAuctions.DTOs;
 using SimpleAuctions.Endpoints;
 using SimpleAuctions.Models;
 using SimpleAuctions.Repositories;
@@ -35,5 +36,31 @@ public class AuctionEndpointsTests
         // makes sure the car and name are correct
         Assert.Single(returnedCars);
         Assert.Equal("Volvo V70", returnedCars[0].Name);
+    }
+
+    [Fact]
+    public async Task CreateAuction_LoggedInAndValid_ReturnsCreatedCar()
+    {
+        // creates a fake database and sets up the input data
+        var fakeRepo = Substitute.For<IAuctionRepository>();
+        var endTime = DateTimeOffset.UtcNow.AddDays(3);
+        // extra space in input to check if trim works
+        var input = new CreateAuctionDto("  Saab 9-5 Aero  ", endTime);
+        // the value thats expected back from fake database
+        var createdAuction = new Auction(42, "Saab 9-5 Aero", endTime, 7);
+        fakeRepo.Create("Saab 9-5 Aero", endTime, 7).Returns(Task.FromResult(createdAuction));
+
+        // passing sellerId as 7 directly to simulate a logged in user
+        IResult result = await AuctionEndpoints.CreateAuction(input, 7, fakeRepo);
+
+        // verifying 201 created and that the returned car matches
+        var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
+        Assert.Equal(StatusCodes.Status201Created, status.StatusCode);
+
+        // checks that body contains an auction object & verifies returned auction has expected ID and trimmed name
+        var body = Assert.IsAssignableFrom<IValueHttpResult>(result);
+        var returnedAuction = Assert.IsType<Auction>(body.Value);
+        Assert.Equal(42, returnedAuction.Id);
+        Assert.Equal("Saab 9-5 Aero", returnedAuction.Name);
     }
 }

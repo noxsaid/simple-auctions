@@ -24,16 +24,10 @@ public static class AuctionEndpoints
                 bids = history
             });
         });
-        group.MapPost("", async (CreateAuctionDto data, HttpContext context, AuctionRepository repository) =>
-        {
-            int? sellerId = context.Session.GetInt32("UserId");
-            if (sellerId is null) return Results.Unauthorized();
-            if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200
-                || data.EndTime <= DateTimeOffset.UtcNow || data.EndTime.Year < 1000)
-                return Results.BadRequest(new { message = "Name (1–200 characters) and a future endTime are required." });
-            var auction = await repository.Create(data.Name.Trim(), data.EndTime, sellerId.Value);
-            return Results.Created($"/api/auctions/{auction.Id}", auction);
-        });
+        
+        //extracted userId here,reads userId from the session here so CreateAuction can be unit tested without mocking httpContext
+        group.MapPost("", async (CreateAuctionDto data, HttpContext context, IAuctionRepository repository) =>
+        CreateAuction(data, context.Session.GetInt32("UserId"), repository));
     }
 
     // method for unit test 
@@ -41,5 +35,16 @@ public static class AuctionEndpoints
     {
         var auctions = await repository.GetAll();
         return Results.Ok(auctions);
+    }
+
+    // method for POST auctions unit test
+    public static async Task<IResult> CreateAuction(CreateAuctionDto data, int? sellerId, IAuctionRepository repository)
+    {
+        if (sellerId is null) return Results.Unauthorized();
+        if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200
+        || data.EndTime <= DateTimeOffset.UtcNow || data.EndTime.Year < 1000)
+        return Results.BadRequest(new { message = "Name (1-200 characters) and a future endTime are required." });
+        var auction = await repository.Create(data.Name.Trim(), data.EndTime, sellerId.Value);
+        return Results.Created($"/api/auctions/{auction.Id}", auction);
     }
 }
