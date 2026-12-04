@@ -63,4 +63,22 @@ public class AuctionEndpointsTests
         Assert.Equal(42, returnedAuction.Id);
         Assert.Equal("Saab 9-5 Aero", returnedAuction.Name);
     }
+
+    [Fact]
+    public async Task CreateAuction_NotLoggedIn_ReturnsUnauthorized()
+    {
+        // creates fake database and valid car input but sellerId will be null
+        var fakeRepo = Substitute.For<IAuctionRepository>();
+        var input = new CreateAuctionDto("Volvo 240", DateTimeOffset.UtcNow.AddDays(2));
+
+        // calling the endpoint with sellerId as null to act as a logged out user
+        IResult result = await AuctionEndpoints.CreateAuction(input, null, fakeRepo);
+
+        // verifies that status code is 401 unauthorized
+        var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
+        Assert.Equal(StatusCodes.Status401Unauthorized, status.StatusCode);
+
+        // makes sure create() was never called on the fake database with default as placeholders
+        await fakeRepo.DidNotReceiveWithAnyArgs().Create(default!, default, default);
+    }
 }
