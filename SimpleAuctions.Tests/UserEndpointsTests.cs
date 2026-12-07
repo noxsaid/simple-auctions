@@ -29,4 +29,23 @@ public class UserEndpointsTests
         var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
         Assert.Equal(StatusCodes.Status400BadRequest, status.StatusCode);
     }
+
+    [Fact]
+    public async Task RegisterUser_LocalPartExactly64Chars_ReturnsCreated()
+    {
+        // Arrange
+        var fakeRepo = Substitute.For<IUserRepository>();
+        var hasher = new PasswordHasher<User>();
+        var email = new string('a', 64) + "@email.com";
+        var password = "DemoPassword123!";
+        var data = new CreateUserDto(email, password);
+        var createdUser = new User(1, email, hasher.HashPassword(new User(0, email, ""), password));
+        fakeRepo.Create(Arg.Any<string>(), Arg.Any<string>()).Returns(Task.FromResult(createdUser));
+
+        // Act
+        IResult result = await UserEndpoints.RegisterUser(data, fakeRepo, hasher);
+        // Assert    
+        var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
+        Assert.Equal(StatusCodes.Status201Created, status.StatusCode);
+    }
 }
