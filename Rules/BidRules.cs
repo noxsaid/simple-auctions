@@ -2,7 +2,8 @@ namespace SimpleAuctions.Rules;
 
 public static class BidRules
 {
-    // 
+    // Checks all rules for placing a bid on an auction.
+    // Returns null if the bid is valid or an error message string if the bid is rejected.
     public static string? Validate(decimal amount, decimal? currentHighestBid, int buyerId, int sellerId, DateTimeOffset now, DateTimeOffset endTime)
     {
         // Rule that checks if the auction time has expired or not.
@@ -10,21 +11,24 @@ public static class BidRules
         if (now >= endTime)
             return "Auction has already ended.";
         
-        // Rule that checks if the seller is trying to bid on his own auction.
+        // Rule that checks if the seller is trying to bid on their own auction.
         if (buyerId==sellerId)
-            return "Seller cannot bid on there own auction.";
+            return "Seller cannot bid on their own auction.";
         
         // Rule that checks if the amount is more then zero. 
         if (amount<=0)
-            return "The bid must be greater then zero.";
+            return "The bid must be higher then zero.";
         
+        // (Existing Rule) that checks if the amount of decimals are more then 2 or not.
         if (decimal.Round(amount, 2) != amount)
             return "Amount must have at most two decimal places.";
 
+        // If there is already a bid on this auction (not null) then the bid must be higher then the current bid.
+        // If currentHighestBid is null, this is the first bid ever placed, so any positive amount is allowed.
+        if (currentHighestBid is not null && amount<= currentHighestBid.Value)
+            return $"Bid must be higher then the current highest bid ({currentHighestBid.Value:0.00})";
 
-        
-        
-
+        // All rules have passed. This tells the bidrepository that it is safe to save the bid.
         return null;
     }
 }
