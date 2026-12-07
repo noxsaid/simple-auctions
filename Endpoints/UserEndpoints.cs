@@ -30,7 +30,9 @@ public static class UserEndpoints
     {
         string email = data.Email?.Trim().ToLowerInvariant() ?? "";
         if (email.Length > 254 || !MailAddress.TryCreate(email, out var address) || address.User.Length > 64
-            || address.Address != email || string.IsNullOrWhiteSpace(data.Password) || data.Password.Length > 128)
+            || address.Address != email || address.Host.LastIndexOf('.') is < 0 
+            || address.Host.Length - address.Host.LastIndexOf('.') - 1 < 2
+            || string.IsNullOrWhiteSpace(data.Password) || data.Password.Length > 128)
             return Results.BadRequest(new { message = "A valid email and password (1–128 characters) are required." });
         var user = new User(0, email, "");
         string hash = hasher.HashPassword(user, data.Password);
