@@ -69,11 +69,14 @@ public class BidRepository(IConfiguration configuration)
                 }
             }
 
-        string? error = BidRules.Validate(amount);
+        // "now" gets current UTC time.
+        // All the 6 arguments/rules in BidRules.validate.
+        var now = DateTimeOffset.UtcNow;
+        string? error = BidRules.Validate(amount, currentHighestbid, buyerId, sellerId, now, endTime);
         if (error is not null)
             return (null, error, true);
 
-        var now = DateTimeOffset.UtcNow;
+        // All rules passed. The bid can now be saved in Database.
         await using var insert = new MySqlCommand("""
             INSERT INTO bids (amount, time, buyer_id, auction_id)
             VALUES (@amount, @time, @buyer, @auction);
