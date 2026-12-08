@@ -52,6 +52,23 @@ public class BidRepository(IConfiguration configuration)
             sellerId= reader.GetInt32("seller_id");
         }
 
+        // New Query that finds the highest bid on this auction.
+        // Max(amount) brings the highest bid and if no bid exists then it return DBNull.
+        decimal? currentHighestbid= null;
+
+        await using (var highestbid= new MySqlCommand(
+            "SELECT Max(amount) FROM bids WHERE auction_id = @auction;", connection))
+            {
+                highestbid.Parameters.AddWithValue("@auction", auctionId);
+                object? result= await highestbid.ExecuteScalarAsync();
+
+                // If the result or DBNull then no bids exists yet, it sets currentHighestBid to null.
+                if (result != null && result != DBNull.Value)
+                {
+                    currentHighestbid = Convert.ToDecimal(result);
+                }
+            }
+
         string? error = BidRules.Validate(amount);
         if (error is not null)
             return (null, error, true);
