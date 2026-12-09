@@ -1,0 +1,210 @@
+name: CI
+
+# Runs on every pull request into dev or main, and on every push to dev.
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+jobs:
+  # 1. Cheap checks first ("shift left"): secret scan + vulnerable packages.
+  security:
+    name: Security scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code (full history, so Gitleaks can scan old commits)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret scan (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore packages
+        run: dotnet restore SimpleAuctions.Tests/SimpleAuctions.Tests.csproj
+
+      - name: NuGet audit (fail on known vulnerable packages)
+        run: |
+          dotnet list SimpleAuctions.csproj package --vulnerable --include-transitive | tee audit.log
+          dotnet list SimpleAuctions.Tests/SimpleAuctions.Tests.csproj package --vulnerable --include-transitive | tee -a audit.log
+          if grep -q "has the following vulnerable packages" audit.log; then
+            echo "Vulnerable packages found, see audit.log"
+            exit 1
+          fi
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-nuget-audit
+          path: audit.log
+          retention-days: 30
+
+  # 2. Static analysis (SAST) runs at the same time as the security scan.
+  sast:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: csharp
+          build-mode: none
+
+      - name: Run CodeQL analysis
+        uses: github/codeql-action/analyze@v3
+
+  # 3. Unit tests: no app and no database needed.
+  unit-tests:
+    name: Unit tests
+    needs: [security, sast]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore packages
+        run: dotnet restore SimpleAuctions.Tests/SimpleAuctions.Tests.csproj
+
+      # AuctionRepositoryTests needs a real database with a hard-coded login,
+      # so it is skipped here until it reads its connection string from config.
+      - name: Run unit tests
+        run: >
+          dotnet test SimpleAuctions.Tests/SimpleAuctions.Tests.csproj
+          --no-restore
+          --filter "FullyQualifiedName!~AuctionRepositoryTests"
+          --logger "trx;LogFileName=unit.trx"
+          --results-directory "${{ runner.temp }}"
+
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-unit-tests
+          path: ${{ runner.temp }}/unit.trx
+          retention-days: 30
+
+  # 4. API tests: real app + real MySQL (in Docker) + Newman runs the Postman collection.
+  api-tests:
+    name: API tests
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ${{ secrets.CI_MYSQL_ROOT_PASSWORD }}
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      ConnectionStrings__AuctionDatabase: "Server=127.0.0.1;Port=3306;Database=simple_auctions;User ID=root;Password=${{ secrets.CI_MYSQL_ROOT_PASSWORD }};"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create tables from Database/script.sql
+        env:
+          MYSQL_PWD: ${{ secrets.CI_MYSQL_ROOT_PASSWORD }}
+        run: mysql -h 127.0.0.1 -P 3306 -u root < Database/script.sql
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the API
+        run: dotnet build SimpleAuctions.csproj
+
+      - name: Start the API on http://localhost:5000
+        run: dotnet run --project SimpleAuctions.csproj --no-build --launch-profile http > api.log 2>&1 &
+
+      - name: Wait until the API answers
+        run: |
+          for i in $(seq 1 30); do
+            if curl -s http://localhost:5000/ > /dev/null; then
+              echo "API is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "API failed to start"
+          cat api.log
+          exit 1
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install Newman
+        run: npm install -g newman
+
+      - name: Run Postman collection
+        run: >
+          newman run postman/simple-auctions.postman_collection.json
+          --reporters cli,json
+          --reporter-json-export "${{ runner.temp }}/newman.json"
+
+      - name: Show API log if something failed
+        if: failure()
+        run: cat api.log
+
+      - name: Upload API test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-api-tests
+          path: ${{ runner.temp }}/newman.json
+          retention-days: 30
+
+  # 5. Overview: always runs, collects every report into one summary on the run page.
+  report:
+    name: Test overview
+    needs: [security, sast, unit-tests, api-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all reports
+        uses: actions/download-artifact@v4
+        with:
+          path: reports
+
+      - name: Write summary
+        run: |
+          {
+            echo "## CI overview"
+            echo ""
+            echo "| Job | Result |"
+            echo "|---|---|"
+            echo "| Security scan | ${{ needs.security.result }} |"
+            echo "| CodeQL | ${{ needs.sast.result }} |"
+            echo "| Unit tests | ${{ needs.unit-tests.result }} |"
+            echo "| API tests | ${{ needs.api-tests.result }} |"
+            echo ""
+            echo "Reports (download under Artifacts):"
+            ls -R reports || echo "No reports found"
+          } >> "$GITHUB_STEP_SUMMARY"
