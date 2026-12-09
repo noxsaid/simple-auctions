@@ -44,7 +44,7 @@
         "header": [],
         "body": {
           "mode": "raw",
-          "raw": "{\r\n  \"email\": \"abc@abc\",\r\n  \"password\": \"DemoPassword123!\"\r\n}",
+          "raw": "{\r\n  \"email\": \"{{registerEmail}}\",\r\n  \"password\": \"DemoPassword123!\"\r\n}",
           "options": {
             "raw": {
               "language": "json"
