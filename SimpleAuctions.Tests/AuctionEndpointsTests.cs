@@ -93,7 +93,8 @@ public class AuctionEndpointsTests
     // space only car name
     // boundary value. 201 characters
     // empty description
-    // startPrice 0 or less
+    // startPrice 0 
+    // startPrice negative
     // invalid category (not automatic or manual)
     // EndTime in the past. -1
     // EndTime before StartTime (starts in 3 days, ends in 2 days)
@@ -103,6 +104,7 @@ public class AuctionEndpointsTests
     [InlineData("OVER_200", "Nice car", 10000, "Manual", 0, 1)]
     [InlineData("Volvo 850", "", 10000, "Manual", 0, 1)]
     [InlineData("Volvo 850", " car", 0, "Manual", 0, 1)]
+    [InlineData("Volvo 850", "Nice car", -100, "Manual", 0, 1)]
     [InlineData("Volvo 850", "Nice car", 10000, "Hybrid", 0, 1)]
     [InlineData("Volvo 850", "Nice car", 10000, "Manual", 0, -1)]
     [InlineData("Volvo 850", "Nice car", 10000, "Manual", 3, 2)]
@@ -165,5 +167,47 @@ public class AuctionEndpointsTests
         string state = AuctionEndpoints.GetAuctionState(auction, hasBids, now);
 
         Assert.Equal(expectedState, state);
+    }
+
+    // tests get auctions by category 
+    [Fact]
+    public async Task GetAuctions_WithCategory()
+    {
+        var fakeRepo = Substitute.For<IAuctionRepository>();
+        var startTime = DateTimeOffset.UtcNow.AddHours(-1);
+        var endTime = DateTimeOffset.UtcNow.AddDays(3);
+        var fakeCars = new List<Auction>
+        {
+            new(2, "BMW 325i", "6-speed gearbox", 62000m, "Manual", startTime, endTime, 1)
+        };
+
+        // fake database returns only manual cars
+        fakeRepo.GetByCategory("Manual").Returns(Task.FromResult(fakeCars));
+
+        // pass lowercase "manual" to verify CategoryNormalized fixes the casing
+        IResult result = await AuctionEndpoints.GetAllAuctions(fakeRepo, "manual");
+
+        var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
+        Assert.Equal(StatusCodes.Status200OK, status.StatusCode);
+
+        var body = Assert.IsAssignableFrom<IValueHttpResult>(result);
+        var returnedCars = Assert.IsType<List<Auction>>(body.Value);
+        Assert.Single(returnedCars);
+        Assert.Equal("Manual", returnedCars[0].Category);
+    }
+
+    // tests invalid category, returns 400 Bad Request without calling the database
+    [Fact]
+    public async Task GetAuctions_InvalidCategory_ReturnsBadRequest()
+    {
+        var fakeRepo = Substitute.For<IAuctionRepository>();
+
+        IResult result = await AuctionEndpoints.GetAllAuctions(fakeRepo, "Electric");
+
+        var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
+        Assert.Equal(StatusCodes.Status400BadRequest, status.StatusCode);
+
+        // makes sure GetByCategory was never called on the fake database
+        await fakeRepo.DidNotReceiveWithAnyArgs().GetByCategory(default!);
     }
 }
