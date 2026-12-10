@@ -6,10 +6,25 @@ namespace SimpleAuctions.Tests;
 public class BidRulesTest
 {
     // Made a fixed fake timestap and stored it in now.
-    private static readonly DateTimeOffset now = new(2026,12,10,12,0,0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Now = new(2026,12,10,12,0,0, TimeSpan.Zero);
 
     // Adds 1 hour in now timestamp for the test.
-    private static readonly DateTimeOffset futureEnd= now.AddHours(1);
-
+    private static readonly DateTimeOffset FutureEnd= Now.AddHours(1);
     
+    // XUnit tests. Valid Bids and basic rules. 
+
+    [Fact]
+    public void Validate_FirstValidBid_ReturnsNull()
+    {
+        // Inatilised amount decimal the m in the end is for the decimal.
+        // Inatilised currentHighestBid to null. So no current bid.
+        decimal amount= 100m;
+        decimal? currentHighestBid= null;
+
+        // Buyer (2) and seller(1) are not the same and auction ends in 1 hour.
+        string? error = BidRules.Validate(amount,currentHighestBid,buyerId:2, sellerId:1, Now, FutureEnd);
+
+        // Null means all rules passed. 
+        Assert.Null(error);
+    }
 }
