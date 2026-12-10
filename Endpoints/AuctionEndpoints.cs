@@ -1,6 +1,6 @@
 using SimpleAuctions.DTOs;
 using SimpleAuctions.Repositories;
-
+using SimpleAuctions.Models;
 namespace SimpleAuctions.Endpoints;
 
 public static class AuctionEndpoints
@@ -9,6 +9,9 @@ public static class AuctionEndpoints
     {
         var group = app.MapGroup("/api/auctions");
         group.MapGet("", GetAllAuctions);
+        // Session read stays in the lambda so GetMyAuctions can be called without mocking HttpContext.
+        group.MapGet("/myauction", async (HttpContext context, IAuctionRepository auctions, BidRepository bids) =>
+        await GetMyAuctions(context.Session.GetInt32("UserId"), auctions, bids));
         group.MapGet("/{id:int}", async (int id, IAuctionRepository auctions, BidRepository bids) =>
         {
             var auction = await auctions.GetById(id);
@@ -18,7 +21,8 @@ public static class AuctionEndpoints
             var highest = history.FirstOrDefault();
             return Results.Ok(new
             {
-                auction.Id, auction.Name, auction.EndTime, auction.SellerId,
+                auction.Id, auction.Name, auction.Description, auction.StartPrice,
+                auction.Category, auction.StartTime, auction.EndTime, auction.SellerId,
                 ended, currentPrice = highest?.Amount,
                 winnerId = ended ? highest?.BuyerId : null,
                 bids = history
@@ -31,20 +35,120 @@ public static class AuctionEndpoints
     }
 
     // method for unit test 
-    public static async Task<IResult> GetAllAuctions(IAuctionRepository repository)
+    public static async Task<IResult> GetAllAuctions(IAuctionRepository repository, string? category = null)
     {
-        var auctions = await repository.GetAll();
-        return Results.Ok(auctions);
+        if (string.IsNullOrWhiteSpace(category))
+        {
+            return Results.Ok(await repository.GetAll());
+        }
+
+        string? normalized = CategoryNormalized(category);
+        if (normalized is null)
+        {
+            return Results.BadRequest(new { message = "Category needs to be Automatic or Manual" });
+        }
+        return Results.Ok(await repository.GetByCategory(normalized));
     }
 
     // method for POST auctions unit test
     public static async Task<IResult> CreateAuction(CreateAuctionDto data, int? sellerId, IAuctionRepository repository)
     {
         if (sellerId is null) return Results.Unauthorized();
-        if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200
-        || data.EndTime <= DateTimeOffset.UtcNow || data.EndTime.Year < 1000)
-        return Results.BadRequest(new { message = "Name (1-200 characters) and a future endTime are required." });
-        var auction = await repository.Create(data.Name.Trim(), data.EndTime, sellerId.Value);
+        string? category = CategoryNormalized(data.Category);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200)
+            return Results.BadRequest(new { message = "Name (1-200 characters ) is required"});
+        if (string.IsNullOrWhiteSpace(data.Description))
+            return Results.BadRequest(new { message = "Description is required" });
+        if (data.StartPrice <= 0)
+            return Results.BadRequest(new { message = "StartPrice must be bigger than 0" });
+        if (category is null)
+            return Results.BadRequest(new { message = "Category must be Automatic or Manual" });
+        if (data.StartTime.Year < 1000 || data.EndTime.Year < 1000 || data.EndTime <= now || data.EndTime <= data.StartTime)
+        return Results.BadRequest(new { message = "Name (1-200 characters) and a future endTime is required" });
+
+        var auction = await repository.Create(
+            data.Name.Trim(),
+            data.Description.Trim(),
+            data.StartPrice,
+            category,
+            data.StartTime,
+            data.EndTime,
+            sellerId.Value);
+
+        // 201 created + location header pointing at GET /api/auctions/id
         return Results.Created($"/api/auctions/{auction.Id}", auction);
+    }
+
+        // returns the logged in sellers own auctions with their states
+    public static async Task<IResult> GetMyAuctions(int? sellerId, IAuctionRepository auctions, BidRepository bids)
+    {
+        if (sellerId is null) return Results.Unauthorized();
+
+        var ownAuctions = await auctions.GetBySellerId(sellerId.Value);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var results = new List<object>();
+
+        foreach (Auction auction in ownAuctions)
+        {
+            var history = await bids.GetByAuction(auction.Id);
+            string state = GetAuctionState(auction, history.Count > 0, now);
+            results.Add(new
+            {
+                auction.Id,
+                auction.Name,
+                auction.Description,
+                auction.StartPrice,
+                auction.Category,
+                auction.StartTime,
+                auction.EndTime,
+                auction.SellerId,
+                state
+            });
+        }
+
+        return Results.Ok(results);
+    }
+
+    // checks which of the 4 states an auction is currently in
+    public static string GetAuctionState(Auction auction, bool hasBids, DateTimeOffset now)
+    {
+        if (now < auction.StartTime)
+        {
+            return "not_started";
+        }
+        else if (now < auction.EndTime)
+        {
+            return "ongoing";
+        }
+        else if (hasBids)
+        {
+            return "ended_with_bids";
+        }
+        else
+        {
+            return "ended_without_bids";
+        }
+    }
+
+    // standardized casing so manual and Manual match the same rows in Mysql
+    private static string? CategoryNormalized(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+
+        string trimmed = raw.Trim();
+        if (trimmed.Equals("Automatic", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Automatic";
+        }
+        else if (trimmed.Equals("Manual", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Manual";
+        }
+        else
+        {
+            return null;
+        }
     }
 }

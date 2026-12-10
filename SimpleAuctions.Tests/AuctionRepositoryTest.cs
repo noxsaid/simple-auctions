@@ -34,12 +34,24 @@ public class AuctionRepositoryTests
         // creates test seller to create an auction
         var seller = await userRepo.Create("seller@test.se", "passwordpassword");
         // saves car into sql test database 
-        var savedCar = await auctionRepo.Create("Volvo 740 GL", DateTimeOffset.UtcNow.AddDays(3), seller.Id);
+        var startTime = DateTimeOffset.UtcNow;
+        var endTime = DateTimeOffset.UtcNow.AddDays(3);
+        var savedCar = await auctionRepo.Create(
+            "Volvo 740 GL",
+            "Classic Swedish sedan",
+            25000m,
+            "Manual",
+            startTime,
+            endTime,
+            seller.Id);
 
         // checks that the id was actually fount in Mysql with the same values
         var fetchedCar = await auctionRepo.GetById(savedCar.Id);
         Assert.NotNull(fetchedCar);
         Assert.Equal("Volvo 740 GL", fetchedCar.Name);
+        Assert.Equal("Classic Swedish sedan", fetchedCar.Description);
+        Assert.Equal(25000m, fetchedCar.StartPrice);
+        Assert.Equal("Manual", fetchedCar.Category);
         Assert.Equal(seller.Id, fetchedCar.SellerId);
     }
 }

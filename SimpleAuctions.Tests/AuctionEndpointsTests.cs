@@ -13,10 +13,12 @@ public class AuctionEndpointsTests
     public async Task GetAllAuctions_ReturnsOkWithCars()
     {
         var fakeRepo = Substitute.For<IAuctionRepository>();
+        var startTime = DateTimeOffset.UtcNow.AddHours(-1);
+        var endTime = DateTimeOffset.UtcNow.AddDays(5);
         // creates a fake list with a car
         var fakeCars = new List<Auction>
         {
-            new(1, "Volvo V70", DateTimeOffset.UtcNow.AddDays(5), 1)
+            new(1, "Volvo V70", "Clean family car", 45000m, "Automatic", startTime, endTime, 1)
         };
 
         // fake database answers 
@@ -43,12 +45,14 @@ public class AuctionEndpointsTests
     {
         // creates a fake database and sets up the input data
         var fakeRepo = Substitute.For<IAuctionRepository>();
+        var startTime = DateTimeOffset.UtcNow.AddHours(1);
         var endTime = DateTimeOffset.UtcNow.AddDays(3);
-        // extra space in input to check if trim works
-        var input = new CreateAuctionDto("  Saab 9-5 Aero  ", endTime);
+        // extra space in input to check if trim works. and lowercase "automatic" to check normalization
+        // expanded createAuctionDto and Auction
+        var input = new CreateAuctionDto("  Saab 9-5 Aero  ", "  Full service history  ", 55000m, "automatic", startTime, endTime);
         // the value thats expected back from fake database
-        var createdAuction = new Auction(42, "Saab 9-5 Aero", endTime, 7);
-        fakeRepo.Create("Saab 9-5 Aero", endTime, 7).Returns(Task.FromResult(createdAuction));
+        var createdAuction = new Auction(42, "Saab 9-5 Aero", "Full service history", 55000m, "Automatic", startTime, endTime, 7);
+        fakeRepo.Create("Saab 9-5 Aero", "Full service history", 55000m, "Automatic", startTime, endTime, 7).Returns(Task.FromResult(createdAuction));
 
         // passing sellerId as 7 directly to simulate a logged in user
         IResult result = await AuctionEndpoints.CreateAuction(input, 7, fakeRepo);
@@ -62,6 +66,7 @@ public class AuctionEndpointsTests
         var returnedAuction = Assert.IsType<Auction>(body.Value);
         Assert.Equal(42, returnedAuction.Id);
         Assert.Equal("Saab 9-5 Aero", returnedAuction.Name);
+        Assert.Equal("Automatic", returnedAuction.Category);
     }
 
     [Fact]
@@ -69,7 +74,7 @@ public class AuctionEndpointsTests
     {
         // creates fake database and valid car input but sellerId will be null
         var fakeRepo = Substitute.For<IAuctionRepository>();
-        var input = new CreateAuctionDto("Volvo 240", DateTimeOffset.UtcNow.AddDays(2));
+        var input = new CreateAuctionDto("Volvo 240", "Good daily driver", 25000m, "Manual", DateTimeOffset.UtcNow.AddHours(1), DateTimeOffset.UtcNow.AddDays(2));
 
         // calling the endpoint with sellerId as null to act as a logged out user
         IResult result = await AuctionEndpoints.CreateAuction(input, null, fakeRepo);
@@ -79,7 +84,7 @@ public class AuctionEndpointsTests
         Assert.Equal(StatusCodes.Status401Unauthorized, status.StatusCode);
 
         // makes sure create() was never called on the fake database with default as placeholders
-        await fakeRepo.DidNotReceiveWithAnyArgs().Create(default!, default, default);
+        await fakeRepo.DidNotReceiveWithAnyArgs().Create(default!, default!, default, default!, default, default, default);
     }
 
     // test runs once for each InlineData row
@@ -87,13 +92,27 @@ public class AuctionEndpointsTests
     // empty car name
     // space only car name
     // boundary value. 201 characters
+    // empty description
+    // startPrice 0 or less
+    // invalid category (not automatic or manual)
     // EndTime in the past. -1
+    // EndTime before StartTime (starts in 3 days, ends in 2 days)
     [Theory]
-    [InlineData("", 1)]
-    [InlineData("   ", 1)]       
-    [InlineData("OVER_200", 1)]   
-    [InlineData("Volvo 850", -1)]  
-    public async Task CreateAuction_InvalidInput_ReturnsBadReq(string rawName, int daysOffset)
+    [InlineData("", "Nice car", 10000, "Manual", 0, 1)]
+    [InlineData("   ", "Nice car", 10000, "Manual", 0, 1)]       
+    [InlineData("OVER_200", "Nice car", 10000, "Manual", 0, 1)]
+    [InlineData("Volvo 850", "", 10000, "Manual", 0, 1)]
+    [InlineData("Volvo 850", " car", 0, "Manual", 0, 1)]
+    [InlineData("Volvo 850", "Nice car", 10000, "Hybrid", 0, 1)]
+    [InlineData("Volvo 850", "Nice car", 10000, "Manual", 0, -1)]
+    [InlineData("Volvo 850", "Nice car", 10000, "Manual", 3, 2)]
+    public async Task CreateAuction_InvalidInput_ReturnsBadReq(
+        string rawName,
+        string description,
+        decimal startPrice,
+        string category,
+        int startDaysOffset,
+        int endDaysOffset)
     {
         // build invalid input, creates a 201 char string for the "OVER_200" test
         var fakeRepo = Substitute.For<IAuctionRepository>();
@@ -106,7 +125,8 @@ public class AuctionEndpointsTests
         {
             name = rawName;
         }
-        var input = new CreateAuctionDto(name, DateTimeOffset.UtcNow.AddDays(daysOffset));
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var input = new CreateAuctionDto(name, description, startPrice, category, now.AddDays(startDaysOffset), now.AddDays(endDaysOffset));
 
         // logged in userId 7 tries to create the invalid auction
         IResult result = await AuctionEndpoints.CreateAuction(input, 7, fakeRepo);
@@ -116,6 +136,34 @@ public class AuctionEndpointsTests
         Assert.Equal(StatusCodes.Status400BadRequest, status.StatusCode);
 
         // makes sure create() was never called on the fake database, with default as placeholders
-        await fakeRepo.DidNotReceiveWithAnyArgs().Create(default!, default, default);
+        await fakeRepo.DidNotReceiveWithAnyArgs().Create(default!, default!, default, default!, default, default, default);
+    }
+
+    // tests all 4 states returned by GET /api/auctions/myauction
+    [Theory]
+    [InlineData(1, 3, false, "not_started")]
+    [InlineData(-1, 3, false, "ongoing")]
+    [InlineData(-3, -1, true, "ended_with_bids")]
+    [InlineData(-3, -1, false, "ended_without_bids")]
+    public void GetAuctionState_ReturnsExpectedLifecycleState(
+        int startDaysOffset,
+        int endDaysOffset,
+        bool hasBids,
+        string expectedState)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        var auction = new Auction(
+            1,
+            "Saab 900 Turbo",
+            "Classic hatchback",
+            80000m,
+            "Manual",
+            now.AddDays(startDaysOffset),
+            now.AddDays(endDaysOffset),
+            7);
+
+        string state = AuctionEndpoints.GetAuctionState(auction, hasBids, now);
+
+        Assert.Equal(expectedState, state);
     }
 }
