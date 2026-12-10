@@ -210,4 +210,16 @@ public class AuctionEndpointsTests
         // makes sure GetByCategory was never called on the fake database
         await fakeRepo.DidNotReceiveWithAnyArgs().GetByCategory(default!);
     }
+
+    // tests that logged out user gets 401 unauthorized when trying to get /myauction
+    [Fact]
+    public async Task GetMyAuctions_NotLoggedIn_ReturnsUnauthorized()
+    {
+        var fakeRepo = Substitute.For<IAuctionRepository>();
+
+        IResult result = await AuctionEndpoints.GetMyAuctions(null, fakeRepo, null!);
+
+        var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
+        Assert.Equal(StatusCodes.Status401Unauthorized, status.StatusCode);
+    }
 }
