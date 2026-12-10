@@ -12,7 +12,7 @@ public class AuctionResultRulesTests
     private static Auction CreateCarAuction(int sellerId = 1) =>
     new(1, "Volvo V70 D4 Momentum 2015", EndTime, sellerId);
 
-    // Marks method as xUnit test case to be run automatically.
+    // Marks method as xUnit test case to be run automatically, First test.
     [Fact]
     public void OngoingAuction_WithNoBids_HasNoPriceAndNoWinner()
     {
@@ -39,5 +39,25 @@ public class AuctionResultRulesTests
 
         //Verify that returned bid list is empty.
         Assert.Empty(result.Bids);
+    }
+
+    //Test 2, A finished auction without bids.
+    [Fact]
+    public void EndedAuction_WithNoBids_HasNoWinner()
+    {
+
+        var auction = CreateCarAuction();
+
+        //Set the time 1 minute after EndTime.
+        var now = EndTime.AddMinutes(1);
+
+        //Evaluates the auction without any bids.
+        var result = AuctionResultRules.Evaluate(auction, [], now);
+
+        //The CurrentPrice and winnerId are null in this context since we don't have any bids.
+        Assert.True(result.Ended);
+        Assert.Equal("ended", result.Status);
+        Assert.Null(result.CurrentPrice);
+        Assert.Null(result.WinnerId);
     }
 }
