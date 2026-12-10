@@ -60,4 +60,28 @@ public class AuctionResultRulesTests
         Assert.Null(result.CurrentPrice);
         Assert.Null(result.WinnerId);
     }
+
+    //Test 3: Ongoing auction with a single bid
+    [Fact]
+    public void OngoingAuction_WithOneBid_ShowsCurrentPriceButNoWinnerYet()
+    {
+        var auction = CreateCarAuction();
+
+        //Add a valid bid of 50 000 SEK.
+        var bids = new List<Bid>
+        {
+            new(1, 50000m, EndTime.AddHours(-2), BuyerId: 2, AuctionId: 1)
+        };
+
+        //Act: 30 minutes left until EndTime
+        var result = AuctionResultRules.Evaluate(auction, bids, EndTime.AddMinutes(-30));
+
+        // the current price is 50 000 and it's visible, but no winner is asserted while auction is ongoing.
+        Assert.False(result.Ended);
+        Assert.Equal("ongoing", result.Status);
+        Assert.Equal(50000m, result.CurrentPrice);
+        Assert.Null(result.WinnerId);
+        //Makes sure that the list consists of precisely one bid.
+        Assert.Single(result.Bids);
+    }
 }
