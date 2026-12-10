@@ -27,4 +27,36 @@ public class BidRulesTest
         // Null means all rules passed. 
         Assert.Null(error);
     }
+
+    [Fact]
+    public void Validate_BidHigerThenCurrentHighest_ReturnsNull()
+    {
+        // New bid is 100.01, current highest is 100.
+        string? error = BidRules.Validate(100.01m, currentHighestBid: 100m, buyerId: 2, sellerId: 1, Now, FutureEnd);
+
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void Validate_SellerBidsHisOwnItem_ReturnsError()
+    {
+        // The seller: 1 tries to bid on his own auction buyer:1.
+        string? error= BidRules.Validate(100.01m, currentHighestBid: null,buyerId:1, sellerId:1, Now, FutureEnd);
+        
+        Assert.NotNull(error);
+        Assert.Contains("Seller",error);
+    }
+
+    [Fact]
+    public void Validate_ZeorOrNegativeBid_ReturnsError()
+    {
+        // The bid is zero or in negative.
+        string? zeroError= BidRules.Validate(0m, currentHighestBid:null, buyerId:2, sellerId:1, Now, FutureEnd);
+        string? negativeError= BidRules.Validate(-50m, currentHighestBid:null, buyerId:2, sellerId:1, Now, FutureEnd);
+        
+        Assert.NotNull(zeroError);
+        Assert.NotNull(negativeError);
+    }
+
+    
 }
