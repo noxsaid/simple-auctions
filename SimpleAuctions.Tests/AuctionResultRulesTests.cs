@@ -84,4 +84,29 @@ public class AuctionResultRulesTests
         //Makes sure that the list consists of precisely one bid.
         Assert.Single(result.Bids);
     }
+
+    //Test 4: An ended auction with a single bidder, who wins.
+
+    [Fact]
+    public void EndedAuction_WithOneBid_ThatBidderWins()
+    {
+
+        var auction = CreateCarAuction();
+        var bids = new List<Bid>
+        {
+            new(1, 50000m, EndTime.AddHours(-2), BuyerId: 2, AuctionId: 1)
+        };
+
+        // Act: Evaluate auction 1 minute after EndTime so it counts as ended.
+        var result = AuctionResultRules.Evaluate(auction, bids, EndTime.AddMinutes(1));
+
+
+        Assert.True(result.Ended);
+        Assert.Equal("ended", result.Status);
+        Assert.Equal(50000m, result.CurrentPrice);
+
+        //Verify that bidder 2 is winner post EndTime.
+        Assert.Equal(2, result.WinnerId);
+        Assert.Single(result.Bids);
+    }
 }
