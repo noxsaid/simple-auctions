@@ -136,4 +136,27 @@ public class AuctionResultRulesTests
         Assert.Equal(5, result.WinnerId);
         Assert.Equal(4, result.Bids.Count);
     }
+
+    //Test 6: Equal highest bids should pick the earlier one as winner.
+
+    [Fact]
+    public void EndedAuction_WithEqualHighestBids_TheEarlierOneWins()
+    {
+        var auction = CreateCarAuction();
+
+        //two equal bids, earlier one is put last to make sure they are actually compared.
+        var bids = new List<Bid>
+        {
+            new(1, 12345m, EndTime.AddHours(-1), BuyerId: 3, AuctionId: 1),
+            new(2, 12345m, EndTime.AddHours(-2), BuyerId: 2, AuctionId: 1) 
+        };
+
+        var result = AuctionResultRules.Evaluate(auction, bids, EndTime.AddSeconds(1));
+
+        Assert.True(result.Ended);
+        Assert.Equal("ended", result.Status);
+        Assert.Equal(12345m, result.CurrentPrice);
+        Assert.Equal(2, result.WinnerId);
+        Assert.Equal(2, result.Bids.Count);
+    }
 }
