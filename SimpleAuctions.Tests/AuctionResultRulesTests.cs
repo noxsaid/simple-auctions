@@ -148,7 +148,7 @@ public class AuctionResultRulesTests
         var bids = new List<Bid>
         {
             new(1, 12345m, EndTime.AddHours(-1), BuyerId: 3, AuctionId: 1),
-            new(2, 12345m, EndTime.AddHours(-2), BuyerId: 2, AuctionId: 1) 
+            new(2, 12345m, EndTime.AddHours(-2), BuyerId: 2, AuctionId: 1)
         };
 
         var result = AuctionResultRules.Evaluate(auction, bids, EndTime.AddSeconds(1));
@@ -158,5 +158,28 @@ public class AuctionResultRulesTests
         Assert.Equal(12345m, result.CurrentPrice);
         Assert.Equal(2, result.WinnerId);
         Assert.Equal(2, result.Bids.Count);
+    }
+    
+    //Test 7: Invalid bids which are placed after EndTime/by seller will be ignored.
+    [Fact]
+    public void EndedAuction_IgnoresInvalidBids()
+    {
+        //Auction owned by seller 1
+        var auction = CreateCarAuction(sellerId: 1);
+        var bids = new List<Bid>
+        {
+            new(1, 56000m, EndTime.AddMinutes(-2), BuyerId:2, AuctionId: 1),
+            //Invalid, placed a minute after EndTime
+            new(2, 56600m, EndTime.AddMinutes(1), BuyerId:3, AuctionId: 1),
+            //Invalid, placed by the seller
+            new(3, 56500m, EndTime.AddMinutes(-1), BuyerId:1, AuctionId: 1)
+        };
+
+        var result = AuctionResultRules.Evaluate(auction, bids, EndTime.AddMinutes(2));
+
+        Assert.True(result.Ended);
+        Assert.Equal("ended", result.Status);
+        Assert.Equal(56000m, result.CurrentPrice);
+        Assert.Equal(2, result.WinnerId);
     }
 }
