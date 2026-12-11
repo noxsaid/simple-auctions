@@ -109,4 +109,31 @@ public class AuctionResultRulesTests
         Assert.Equal(2, result.WinnerId);
         Assert.Single(result.Bids);
     }
+
+    //Test 5: Ended auction with multiple bids should pick highest bid as winner.
+
+    [Fact]
+    public void EndedAuction_WithMultipleBids_HighestBidWins()
+    {
+        var auction = CreateCarAuction();
+
+        // Four bids in mixed order
+        var bids = new List<Bid>
+        {
+            new(1, 52000m, EndTime.AddHours(-4), BuyerId: 2, AuctionId: 1),
+            new(2, 56001m, EndTime.AddHours(-3), BuyerId: 5, AuctionId: 1),
+            new(3, 55000m, EndTime.AddHours(-2), BuyerId: 3, AuctionId: 1),
+            new(4, 56000m, EndTime.AddHours(-1), BuyerId: 4, AuctionId: 1),
+        };
+
+        var result = AuctionResultRules.Evaluate(auction, bids, EndTime);
+
+        Assert.True(result.Ended);
+        Assert.Equal("ended", result.Status);
+
+        //the winner, highest bid and their ID.
+        Assert.Equal(56001m, result.CurrentPrice);
+        Assert.Equal(5, result.WinnerId);
+        Assert.Equal(4, result.Bids.Count);
+    }
 }
