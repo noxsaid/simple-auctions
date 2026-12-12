@@ -33,4 +33,47 @@ public class BidRepositoryTest
 
     }
 
+    // Placing an active bid on an auction.
+    [Fact]
+    public async Task Create_ValidBidOnActiveAuction_SavesBidInDatabase()
+    {
+        // Arrange
+        // First setups databse (config) then setups user, auction and bid.
+        var config= await SetupCleanDatabaseAsync();
+        var userRepo= new UserRepository(config);
+        var auctionRepo= new AuctionRepository(config);
+        var bidRepo= new BidRepository(config);
+    
+        // Create a seller and a buyer before auction/bids.
+        var seller= await userRepo.Create("seller@test.se","hashedpassword");
+        var buyer= await userRepo.Create("buyer@test.se","hashedpassword");
+
+        // Create an auction that ends 2 days in the future
+        var auction= await auctionRepo.Create("Volvo v60",DateTimeOffset.UtcNow.AddDays(2), seller.Id);
+
+        // Act
+        // Create a bid, buyer places the first bid of 500.
+        var result= await bidRepo.Create(auction.Id, 500m, buyer.Id);
+
+        // Assert
+        // BidRepository.Create returns a 3-slot tuple (Bid, Error, Found).
+        // Here we verify it took the SUCCESS path: return (bid, null, true)
+        // Slot 3 (Found): True if MySQL found the auction ID.
+        Assert.True(result.Found);           
+        // Slot 2 (Error): Null if all 5 rules in BidRules passed 
+        Assert.Null(result.Error);
+        // Slot 1 (Bid): NotNull if a real Bid object was created
+        Assert.NotNull(result.Bid);            
+
+        // Checks if the bid and buyer id matches the one in mysql.
+        Assert.Equal(500m, result.Bid.Amount);
+        Assert.Equal(buyer.Id, result.Bid.BuyerId);
+
+        // Query MySQL directly to prove the row is actually saved in the (bids) table.
+        var savedBid= await bidRepo.GetByAuction(auction.Id);
+        // Passes only if 1 row is saved in auction.
+        Assert.Single(savedBid);
+
+
+    }
 }
