@@ -1,3 +1,4 @@
+using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using MySqlConnector;
 using SimpleAuctions.Repositories;
@@ -74,6 +75,42 @@ public class BidRepositoryTest
         // Passes only if 1 row is saved in auction.
         Assert.Single(savedBid);
 
+    }
+
+    // Rejects bid lower or equal then current highest bid.
+    [Fact]
+    public async Task Create_BidLowerOrEqualToHighest_ReturnsErrorAndDoesNotSave()
+    {
+        // Arrange
+        var (userRepo, auctionRepo, bidRepo)= await SetupCleanDatabaseAsync();
+
+        var seller = await userRepo.Create("seller@test.se", "hashedpassword");
+        var buyer1 = await userRepo.Create("buyer1@test.se", "hashedpassword");
+        var buyer2 = await userRepo.Create("buyer2@test.se", "hashedpassword");
+        var auction = await auctionRepo.Create("Audi a5", DateTimeOffset.UtcNow.AddDays(2), seller.Id);
+    
+        await bidRepo.Create(auction.Id,500m,buyer1.Id);
+
+        // Act
+        var lowResult= await bidRepo.Create(auction.Id,400m,buyer2.Id);
+        var equalResult= await bidRepo.Create(auction.Id,500m,buyer2.Id);
+
+        // Assert
+        // True if Auction exists in MySQL.
+        Assert.True(lowResult.Found);
+        // NotNull if BidRules returned a rejection message.
+        Assert.NotNull(lowResult.Error);
+        // Null if No bid was created.
+        Assert.Null(lowResult.Bid);
+
+        Assert.True(equalResult.Found);
+        Assert.NotNull(equalResult.Error);
+        Assert.Null(lowResult.Bid);
+
+        // Query MySQL to prove only buyer1 original 500 bid is in the table.
+        var saveResult= await bidRepo.GetByAuction(auction.Id);
+        Assert.Single(saveResult);
+        Assert.Equal(buyer1.Id, saveResult[0].BuyerId);
 
     }
 }
