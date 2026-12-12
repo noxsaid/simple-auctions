@@ -11,8 +11,8 @@ public class BidRepositoryTest
     private const string ConnectionStr = 
     "Server=localhost;Port=3306;Database=simple_auctions_test;User ID=auctionuser;Password=testing8934;";
 
-    // Method that cleans the database before every test.
-    private static async Task<IConfiguration> SetupCleanDatabaseAsync()
+    // Method that cleans the database before every test and returns all 3 repositories that are ready to use.
+    private static async Task<(UserRepository userRepo, AuctionRepository auctionRepo, BidRepository bidRepo)> SetupCleanDatabaseAsync()
     {
         await using (var conn=new MySqlConnection(ConnectionStr))
         {
@@ -24,13 +24,17 @@ public class BidRepositoryTest
 
         // Because Program.cs doesn't run during tests we build an IConfiguration object.
         // with the exact key ("ConnectionStrings:AuctionDatabase") that our repositories look for.
-        return new ConfigurationBuilder()
+        var config= new ConfigurationBuilder()
         .AddInMemoryCollection (new Dictionary<string,string?>
         {
             ["ConnectionStrings:AuctionDatabase"] = ConnectionStr
         }).Build();
 
-
+        // Create all 3 repositories and return them together.
+        return
+        ( new UserRepository(config),
+        new AuctionRepository(config),
+        new BidRepository(config) );
     }
 
     // Placing an active bid on an auction.
@@ -38,11 +42,7 @@ public class BidRepositoryTest
     public async Task Create_ValidBidOnActiveAuction_SavesBidInDatabase()
     {
         // Arrange
-        // First setups databse (config) then setups user, auction and bid.
-        var config= await SetupCleanDatabaseAsync();
-        var userRepo= new UserRepository(config);
-        var auctionRepo= new AuctionRepository(config);
-        var bidRepo= new BidRepository(config);
+        var (userRepo, auctionRepo, bidRepo)= await SetupCleanDatabaseAsync();
     
         // Create a seller and a buyer before auction/bids.
         var seller= await userRepo.Create("seller@test.se","hashedpassword");
