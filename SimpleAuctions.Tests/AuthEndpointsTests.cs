@@ -23,4 +23,23 @@ public class AuthEndpointsTests
         var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
         Assert.Equal(StatusCodes.Status400BadRequest, status.StatusCode);
     }
+
+    [Fact]
+    public async Task Login_WrongPassword_ReturnsUnauthorized()
+    {
+        var fakeRepo = Substitute.For<IUserRepository>();
+        var hasher = new PasswordHasher<User>();
+        var context = new DefaultHttpContext();
+        var email = "user@email.se";
+        var userForHash = new User(0, email, "");
+        var hash = hasher.HashPassword(userForHash, "DemoPassword123!");
+        var existingUser = new User(1, email, hash);
+        fakeRepo.GetByEmail(email).Returns(Task.FromResult<User?>(existingUser));
+        var data = new LoginDto(email, "WrongPassword1!");
+
+        IResult result = await AuthEndpoints.Login(data, context, fakeRepo, hasher);
+
+        var status = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
+        Assert.Equal(StatusCodes.Status401Unauthorized, status.StatusCode);
+    }
 }
