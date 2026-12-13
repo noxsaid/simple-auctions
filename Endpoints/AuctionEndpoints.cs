@@ -1,5 +1,6 @@
 using SimpleAuctions.DTOs;
 using SimpleAuctions.Repositories;
+using SimpleAuctions.Rules;
 
 namespace SimpleAuctions.Endpoints;
 
@@ -13,15 +14,20 @@ public static class AuctionEndpoints
         {
             var auction = await auctions.GetById(id);
             if (auction is null) return Results.NotFound();
-            var history = await bids.GetByAuction(id);
-            bool ended = DateTimeOffset.UtcNow >= auction.EndTime;
-            var highest = history.FirstOrDefault();
+
+            var history = await bids.GetByAuction(id); // fetches all bids for this auction
+            var evaluation = AuctionResultRules.Evaluate(auction, history, DateTimeOffset.UtcNow); // Evaluates status, price and winner.
             return Results.Ok(new
             {
-                auction.Id, auction.Name, auction.EndTime, auction.SellerId,
-                ended, currentPrice = highest?.Amount,
-                winnerId = ended ? highest?.BuyerId : null,
-                bids = history
+                auction.Id,
+                auction.Name,
+auction.EndTime,
+auction.SellerId,
+evaluation.Ended, // True when EndTime has been reached
+evaluation.Status, // Ongoing/Ended
+evaluation.CurrentPrice, // highest bid/null
+evaluation.WinnerId, // Winning buyer ID once ended. 
+evaluation.Bids
             });
         });
         group.MapPost("", async (CreateAuctionDto data, HttpContext context, AuctionRepository repository) =>
