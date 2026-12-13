@@ -88,4 +88,37 @@ public class AuctionIntegrationTests
         Assert.Null(result.WinnerId);
         Assert.Equal(2, result.Bids.Count);
     }
+    //Integration test 2: Ended auction loaded from database pick highest bid as winner
+    [Fact]
+    public async Task EndedAuction_LoadedFromDatabase_PickHighestBidAsWinner()
+    {
+        await ResetDatabaseAsync();
+
+        var users = new UserRepository(testConfig);
+        var auctions = new AuctionRepository(testConfig);
+        var bids = new BidRepository(testConfig);
+
+        var seller = await users.Create("seller@test.se", "hash1");
+        var buyer1 = await users.Create("buyer1@test.se", "hash2");
+        var buyer2 = await users.Create("buyer2@test.se", "hash3");
+
+        var createdAuction = await auctions.Create("BMW X5", DateTimeOffset.UtcNow.AddHours(1), seller.Id);
+        var firstBid = await bids.Create(createdAuction.Id, 85000m, buyer1.Id);
+        var secondBid = await bids.Create(createdAuction.Id, 70000m, buyer2.Id);
+        Assert.Null(firstBid.Error);
+        Assert.Null(secondBid.Error);
+
+        // Read auctions and bids and evaluate them one minute after EndTime
+        var loadedAuction = await auctions.GetById(createdAuction.Id);
+        Assert.NotNull(loadedAuction);
+        var loadedBids = await bids.GetByAuction(createdAuction.Id);
+        var result = AuctionResultRules.Evaluate(loadedAuction, loadedBids, loadedAuction.EndTime.AddMinutes(1));
+
+        //Verify ended status, highest bid as price and buyer 1 as winner.
+        Assert.True(result.Ended);
+        Assert.Equal("ended", result.Status);
+        Assert.Equal(85000m, result.CurrentPrice);
+        Assert.Equal(buyer1.Id, result.WinnerId);
+        Assert.Equal(2, result.Bids.Count);
+    }
 }
