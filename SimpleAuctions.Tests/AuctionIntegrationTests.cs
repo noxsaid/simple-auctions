@@ -121,4 +121,32 @@ public class AuctionIntegrationTests
         Assert.Equal(buyer1.Id, result.WinnerId);
         Assert.Equal(2, result.Bids.Count);
     }
+    //Integration test 3: Ended auction with no bids in database = no price and no winner
+    [Fact]
+
+    public async Task EndedAuction_WithNoBidsInDatabase_HasNoPriceAndNoWinner()
+    {
+        await ResetDatabaseAsync();
+
+        var users = new UserRepository(testConfig);
+        var auctions = new AuctionRepository(testConfig);
+        var bids = new BidRepository(testConfig);
+
+        // creates seller and auction without placing any bets.
+        var seller = await users.Create("seller@test.se", "hash1");
+        var createdAuction = await auctions.Create("Audi A4", DateTimeOffset.UtcNow.AddHours(1), seller.Id);
+
+        // Loads auction and empty bid list from Mysql and evaluates 1 minute after EndTime
+        var loadedAuction = await auctions.GetById(createdAuction.Id);
+        Assert.NotNull(loadedAuction);
+        var loadedBids = await bids.GetByAuction(createdAuction.Id);
+        var result = AuctionResultRules.Evaluate(loadedAuction, loadedBids, loadedAuction.EndTime.AddMinutes(1));
+
+        // Verify that the auction ended, no price, no winner, empty bid history.
+        Assert.True(result.Ended);
+        Assert.Equal("ended", result.Status);
+        Assert.Null(result.CurrentPrice);
+        Assert.Null(result.WinnerId);
+        Assert.Empty(result.Bids);
+    }
 }
