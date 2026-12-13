@@ -8,15 +8,15 @@ namespace SimpleAuctions.Tests;
 public class AuctionIntegrationTests
 {
     private readonly IConfiguration testConfig;
-private readonly string testConnectionString;
+    private readonly string testConnectionString;
 
-public AuctionIntegrationTests()
-{
-    // Read connection string from User Secrets - no password committed to git
-    var baseConfig = new ConfigurationBuilder()
-    .AddUserSecrets(typeof(AuctionRepository).Assembly, optional: true)
-    .AddEnvironmentVariables()
-    .Build();
+    public AuctionIntegrationTests()
+    {
+        // Read connection string from User Secrets - no password committed to git
+        var baseConfig = new ConfigurationBuilder()
+        .AddUserSecrets(typeof(AuctionRepository).Assembly, optional: true)
+        .AddEnvironmentVariables()
+        .Build();
 
         var baseConnection = baseConfig.GetConnectionString("AuctionDatabase")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase in User Secrets.");
@@ -26,19 +26,66 @@ public AuctionIntegrationTests()
         {
             Database = "simple_auctions_test"
         };
-    
-    //make sure tests never run against main database
-    if (!builder.Database.EndsWith("_test", StringComparison.OrdinalIgnoreCase))
-        throw new InvalidOperationException("Integration tests must run against a _test database.");
+
+        //make sure tests never run against main database
+        if (!builder.Database.EndsWith("_test", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Integration tests must run against a _test database.");
 
         testConnectionString = builder.ConnectionString;
-    
-    // Build IConfiguration instance that repositories can use in tests
-    testConfig = new ConfigurationBuilder()
-    .AddInMemoryCollection(new Dictionary<string, string?>
+
+        // Build IConfiguration instance that repositories can use in tests
+        testConfig = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:AuctionDatabase"] = testConnectionString
+        })
+        .Build();
+    }
+
+    private async Task ResetDatabaseAsync()
     {
-        ["ConnectionStrings:AuctionDatabase"] = testConnectionString
-    })
-    .Build();
-}
+        await using var connection = new MySqlConnection(testConnectionString);
+        await connection.OpenAsync();
+        await using var command = new MySqlCommand("""
+        DELETE FROM bids;
+        DELETE FROM auctions;
+        DELETE FROM users;
+        """, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    // Integration test 1: Ongoing auction loaded from database shows bids and price, but no winner.
+    [Fact]
+    public async Task OngoingAuction_LoadedFromDatabase_ShowsBidHistoryAndPriceWithoutWinner()
+    {
+        await ResetDatabaseAsync();
+
+        var users = new UserRepository(testConfig);
+        var auctions = new AuctionRepository(testConfig);
+        var bids = new BidRepository(testConfig);
+
+        // Create seller and buyers in test database
+        var seller = await users.Create("seller@test.se", "hash1");
+        var buyer1 = await users.Create("buyer1@test.se", "hash2");
+        var buyer2 = await users.Create("buyer2@test.se", "hash3");
+
+        // Create an auction ending in an hour from now and place two bids.
+        var createdAuction = await auctions.Create("Volvo XC60", DateTimeOffset.UtcNow.AddHours(1), seller.Id);
+        var firstBid = await bids.Create(createdAuction.Id, 50000m, buyer1.Id);
+        var secondBid = await bids.Create(createdAuction.Id, 62000m, buyer2.Id);
+        Assert.Null(firstBid.Error);
+        Assert.Null(secondBid.Error);
+
+        // Read auctions and bids and evaluate them.
+        var loadedAuction = await auctions.GetById(createdAuction.Id);
+        Assert.NotNull(loadedAuction);
+        var loadedBids = await bids.GetByAuction(createdAuction.Id);
+        var result = AuctionResultRules.Evaluate(loadedAuction, loadedBids, DateTimeOffset.UtcNow);
+
+        Assert.False(result.Ended);
+        Assert.Equal("ongoing", result.Status);
+        Assert.Equal(62000m, result.CurrentPrice);
+        Assert.Null(result.WinnerId);
+        Assert.Equal(2, result.Bids.Count);
+    }
 }
