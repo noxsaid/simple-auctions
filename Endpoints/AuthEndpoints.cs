@@ -40,12 +40,26 @@ public static class AuthEndpoints
                 }
             
             var user = await repository.GetByEmail(data.Email.Trim().ToLowerInvariant());
-            if (user is null || hasher.VerifyHashedPassword(user, user.PasswordHash, data.Password)
-                == PasswordVerificationResult.Failed)
+            if (user is null)
             {
                 return Results.Unauthorized();
             }
 
+            PasswordVerificationResult verificationResult;
+            try
+            {
+                verificationResult = hasher.VerifyHashedPassword(user, user.PasswordHash, data.Password);
+            }
+            catch (FormatException)
+            {
+                return Results.Unauthorized();
+            }
+
+            if (verificationResult == PasswordVerificationResult.Failed)
+            {
+                return Results.Unauthorized();
+            }
+            
             context.Session.Clear();
             context.Session.SetInt32("UserId", user.Id);
             return Results.Ok(new { user = new UserResponseDto(user.Id, user.Email) });
