@@ -105,12 +105,57 @@ public class BidRepositoryTest
 
         Assert.True(equalResult.Found);
         Assert.NotNull(equalResult.Error);
-        Assert.Null(lowResult.Bid);
+        Assert.Null(equalResult.Bid);
 
         // Query MySQL to prove only buyer1 original 500 bid is in the table.
         var saveResult= await bidRepo.GetByAuction(auction.Id);
         Assert.Single(saveResult);
         Assert.Equal(buyer1.Id, saveResult[0].BuyerId);
+
+    }
+
+    // Rejects bid after endtime.
+    [Fact]
+    public async Task Create_BidAfterEndTime_ReturnsErrorAndDoesNotSave()
+    {
+        // Arrange
+        var (userRepo, auctionRepo, bidRepo)= await SetupCleanDatabaseAsync();
+
+        var seller = await userRepo.Create("seller@test.se", "hashedpassword");
+        var buyer = await userRepo.Create("buyer@test.se", "hashedpassword");
+        var expiredAuction = await auctionRepo.Create("Expired Car", DateTimeOffset.UtcNow.AddHours(-1), seller.Id);
+        
+        // Act
+        var result= await bidRepo.Create(expiredAuction.Id,1000m,buyer.Id);
+
+        // Assert
+        Assert.True(result.Found);
+        // NotNull if BidRules returned "Auction has already ended".
+        Assert.NotNull(result.Error);
+        Assert.Null(result.Bid);
+
+         var savedBid= await bidRepo.GetByAuction(expiredAuction.Id);
+         Assert.Empty(savedBid);
+
+    }
+
+    // Bidding on an auction ID that does not exist.
+    [Fact]
+    public async Task Create_NonExistentAuction_ReturnsNotFound()
+    {
+        // Arrange
+        // "_" ignores userRepo and auctionRepo.
+        var (_,_,bidRepo)= await SetupCleanDatabaseAsync();
+
+        // Act
+        // Try to bid on auction ID 9999 which doesn't exist.
+        var fakeAuction= await bidRepo.Create(9999,1000m,buyerId:1);
+
+        // Assert
+        // Found = false tells BidEndpoints to return 404 Not Found.
+        Assert.False(fakeAuction.Found);
+        Assert.NotNull(fakeAuction.Error);
+        Assert.Null(fakeAuction.Bid);
 
     }
 }
