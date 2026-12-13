@@ -21,6 +21,30 @@ public static class AuctionResultRules
 {
     public static AuctionEvaluation Evaluate(Auction auction, IEnumerable<Bid> bids, DateTimeOffset now)
     {
-        throw new NotImplementedException();
+        //Check if current time has reached or passed EndTime
+        var ended = now >= auction.EndTime;
+        var status = ended ? "ended" : "ongoing";
+
+        var validBids = bids
+        // Keep only the bids that meet all rules.
+        .Where(b =>
+        b.AuctionId == auction.Id && //Gives the auction specificity
+        b.BuyerId != auction.SellerId && // Seller can't be a bidder
+        b.Amount > 0 && // bid must be greater than 0
+        b.Time < auction.EndTime //bid must be placed before the auction ends
+        )
+        .OrderBy(b => b.Time)
+        .ThenBy(b => b.Id)
+        .ToList();
+
+        var LeadingBid = validBids // Find the winning bid
+        .OrderByDescending(b => b.Amount)// Put biggest bid first
+        .ThenBy(b => b.Time) // If there are multiple equal highest bids, earliest one wins
+        .ThenBy(b => b.Id) // If both time and amount match, then the winner is based on ID.
+        .FirstOrDefault(); // Take top bid/null if no bids exist.
+
+        decimal? currentPrice = LeadingBid?.Amount;
+        int? winnerId = ended ? LeadingBid?.BuyerId : null;
+        return new AuctionEvaluation(ended, status, currentPrice, winnerId, validBids);
     }
 }
