@@ -4,7 +4,9 @@ using SimpleAuctions.Rules;
 
 namespace SimpleAuctions.Repositories;
 
-public class BidRepository(IConfiguration configuration)
+// Adding 'IBidRepository' tells C# that this real MySQL class fulfills
+// the IBidRepository contract (it has real code for GetByAuction and Create).
+public class BidRepository(IConfiguration configuration): IBidRepository
 {
     private readonly string connectionString = configuration.GetConnectionString("AuctionDatabase")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase.");
