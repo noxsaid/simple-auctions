@@ -1,4 +1,10 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
+using MySqlConnector;
+using SimpleAuctions.DTOs;
+using SimpleAuctions.Endpoints;
+using SimpleAuctions.Models;
 using SimpleAuctions.Repositories;
 using Xunit;
 
@@ -35,5 +41,60 @@ public class UserRepositoryTests
         Assert.NotNull(fetched);
         Assert.Equal(created.Id, fetched.Id);
         Assert.Equal(email, fetched.Email);
+        Assert.Equal(passwordHash, fetched.PasswordHash);
+    }
+
+    [Fact]
+    public async Task GetByEmail_UnknownEmail_ReturnsNull()
+    {
+        // Arrange
+        var config = BuildConfig();
+        var repo = new UserRepository(config);
+        var email = $"unknown-{Guid.NewGuid()}@email.se";
+
+        // Act
+        var fetched = await repo.GetByEmail(email);
+
+        // Assert
+        Assert.Null(fetched);
+    }
+
+    [Fact]
+    public async Task Create_DuplicateEmail_ThrowsMySqlException1062()
+    {
+        // Arrange
+        var config = BuildConfig();
+        var repo = new UserRepository(config);
+        var email = $"dup-{Guid.NewGuid()}@email.se";
+        var passwordHash = "hashed-password-value";
+        await repo.Create(email, passwordHash);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<MySqlException>(() => repo.Create(email, passwordHash));
+
+        // Assert
+        Assert.Equal(1062, exception.Number);
+    }
+
+    [Fact]
+    public async Task RegisterUser_SameEmailTwice_ReturnsCreatedThenConflict()
+    {
+        // Arrange
+        var config = BuildConfig();
+        var repo = new UserRepository(config);
+        var hasher = new PasswordHasher<User>();
+        var email = $"reg-{Guid.NewGuid()}@email.se";
+        var password = "TestPassword123!";
+        var data = new CreateUserDto(email, password);
+
+        // Act
+        var first = await UserEndpoints.RegisterUser(data, repo, hasher);
+        var second = await UserEndpoints.RegisterUser(data, repo, hasher);
+
+        // Assert
+        var firstStatus = Assert.IsAssignableFrom<IStatusCodeHttpResult>(first);
+        var secondStatus = Assert.IsAssignableFrom<IStatusCodeHttpResult>(second);
+        Assert.Equal(StatusCodes.Status201Created, firstStatus.StatusCode);
+        Assert.Equal(StatusCodes.Status409Conflict, secondStatus.StatusCode);
     }
 }
