@@ -18,8 +18,12 @@ public static class AuctionEndpoints
             var highest = history.FirstOrDefault();
             return Results.Ok(new
             {
-                auction.Id, auction.Name, auction.EndTime, auction.SellerId,
-                ended, currentPrice = highest?.Amount,
+                auction.Id,
+                auction.Name,
+                auction.EndTime,
+                auction.SellerId,
+                ended,
+                currentPrice = highest?.Amount,
                 winnerId = ended ? highest?.BuyerId : null,
                 bids = history
             });

@@ -6,7 +6,7 @@ namespace SimpleAuctions.Repositories;
 
 // Adding 'IBidRepository' tells C# that this real MySQL class fulfills
 // the IBidRepository contract (it has real code for GetByAuction and Create).
-public class BidRepository(IConfiguration configuration): IBidRepository
+public class BidRepository(IConfiguration configuration) : IBidRepository
 {
     private readonly string connectionString = configuration.GetConnectionString("AuctionDatabase")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase.");
@@ -36,40 +36,40 @@ public class BidRepository(IConfiguration configuration): IBidRepository
 
         // Fetches endtime and seller id (instead of just id as before)
         DateTimeOffset endTime;
-        int sellerId; 
+        int sellerId;
 
         // Checks if the auction exists and grabs the end time and seller id from it.
         await using (var auctioncommand = new MySqlCommand(
             "SELECT end_time, seller_id FROM auctions WHERE id = @id;", connection))
         {
             auctioncommand.Parameters.AddWithValue("@id", auctionId);
-            await using var reader= await auctioncommand.ExecuteReaderAsync();
+            await using var reader = await auctioncommand.ExecuteReaderAsync();
 
             // If no rows comes back then the auction doesn't exists (Endpoint will return 404 Not Found).
             if (!await reader.ReadAsync())
                 return (null, "Auction not found.", false);
-            
+
             // Converts the Mysql DateTime to utc DateTimeOffSet.
             endTime = new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc));
-            sellerId= reader.GetInt32("seller_id");
+            sellerId = reader.GetInt32("seller_id");
         }
 
         // New Query that finds the highest bid on this auction.
         // Max(amount) brings the highest bid and if no bid exists then it return DBNull.
-        decimal? currentHighestbid= null;
+        decimal? currentHighestbid = null;
 
-        await using (var highestbid= new MySqlCommand(
+        await using (var highestbid = new MySqlCommand(
             "SELECT Max(amount) FROM bids WHERE auction_id = @auction;", connection))
-            {
-                highestbid.Parameters.AddWithValue("@auction", auctionId);
-                object? result= await highestbid.ExecuteScalarAsync();
+        {
+            highestbid.Parameters.AddWithValue("@auction", auctionId);
+            object? result = await highestbid.ExecuteScalarAsync();
 
-                // If the result or DBNull then no bids exists yet, it sets currentHighestBid to null.
-                if (result != null && result != DBNull.Value)
-                {
-                    currentHighestbid = Convert.ToDecimal(result);
-                }
+            // If the result or DBNull then no bids exists yet, it sets currentHighestBid to null.
+            if (result != null && result != DBNull.Value)
+            {
+                currentHighestbid = Convert.ToDecimal(result);
             }
+        }
 
         // "now" gets current UTC time.
         // All the 6 arguments/rules in BidRules.validate.

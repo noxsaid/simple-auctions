@@ -7,25 +7,25 @@ namespace SimpleAuctions.Endpoints;
 
 public static class BidEndpoints
 {
-    
+
     public static void MapBidEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auctions/{id:int}/bids");
-        
+
         // GET /api/auctions/{id}/bids -> calls GetBidsForAuction.
         group.MapGet("", GetBidsForAuction);
         // Post /api/auctions/{id}/bids -> calls PlaceBid.
         group.MapPost("", PlaceBid);
-        
+
     }
 
     // Handles GET requests. Fetches all bids placed on a specific auction.
     public static async Task<IResult> GetBidsForAuction(int id, [FromServices] IAuctionRepository auctions, [FromServices] IBidRepository bids)
-    {   
+    {
         // Checks if auction found, if not returns 404  not Found.
-        if (await auctions.GetById(id) is null) return Results.NotFound(); 
+        if (await auctions.GetById(id) is null) return Results.NotFound();
         // Auction exists then fetch its bids and return HTTP 200 OK with the JSON list.
-        return Results.Ok(await bids.GetByAuction(id));                    
+        return Results.Ok(await bids.GetByAuction(id));
     }
 
     // Handles POST requests, lets a loggedin buyer place a new bid on an auction.

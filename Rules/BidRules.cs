@@ -10,22 +10,22 @@ public static class BidRules
         // If it has then it returns the message. 
         if (now >= endTime)
             return "Auction has already ended.";
-        
+
         // Rule that checks if the seller is trying to bid on their own auction.
-        if (buyerId==sellerId)
+        if (buyerId == sellerId)
             return "Seller cannot bid on their own auction.";
-        
+
         // Rule that checks if the amount is more then zero. 
-        if (amount<=0)
+        if (amount <= 0)
             return "The bid must be higher then zero.";
-        
+
         // (Existing Rule) that checks if the amount of decimals are more then 2 or not.
         if (decimal.Round(amount, 2) != amount)
             return "Amount must have at most two decimal places.";
 
         // If there is already a bid on this auction (not null) then the bid must be higher then the current bid.
         // If currentHighestBid is null, this is the first bid ever placed, so any positive amount is allowed.
-        if (currentHighestBid is not null && amount<= currentHighestBid.Value)
+        if (currentHighestBid is not null && amount <= currentHighestBid.Value)
             return $"Bid must be higher then the current highest bid ({currentHighestBid.Value:0.00})";
 
         // All rules have passed. This tells the bidrepository that it is safe to save the bid.
