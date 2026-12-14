@@ -32,36 +32,36 @@ public static class AuthEndpoints
         HttpContext context,
         IUserRepository repository,
         IPasswordHasher<User> hasher)
+    {
+        if (string.IsNullOrWhiteSpace(data.Email) || string.IsNullOrEmpty(data.Password)
+            || data.Email.Length > 254 || data.Password.Length > 128)
         {
-            if (string.IsNullOrWhiteSpace(data.Email) || string.IsNullOrEmpty(data.Password)
-                || data.Email.Length > 254 || data.Password.Length > 128)
-                {
-                    return Results.BadRequest(new { message = "Email and password are required."});
-                }
-            
-            var user = await repository.GetByEmail(data.Email.Trim().ToLowerInvariant());
-            if (user is null)
-            {
-                return Results.Unauthorized();
-            }
-
-            PasswordVerificationResult verificationResult;
-            try
-            {
-                verificationResult = hasher.VerifyHashedPassword(user, user.PasswordHash, data.Password);
-            }
-            catch (FormatException)
-            {
-                return Results.Unauthorized();
-            }
-
-            if (verificationResult == PasswordVerificationResult.Failed)
-            {
-                return Results.Unauthorized();
-            }
-            
-            context.Session.Clear();
-            context.Session.SetInt32("UserId", user.Id);
-            return Results.Ok(new { user = new UserResponseDto(user.Id, user.Email) });
+            return Results.BadRequest(new { message = "Email and password are required." });
         }
+
+        var user = await repository.GetByEmail(data.Email.Trim().ToLowerInvariant());
+        if (user is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        PasswordVerificationResult verificationResult;
+        try
+        {
+            verificationResult = hasher.VerifyHashedPassword(user, user.PasswordHash, data.Password);
+        }
+        catch (FormatException)
+        {
+            return Results.Unauthorized();
+        }
+
+        if (verificationResult == PasswordVerificationResult.Failed)
+        {
+            return Results.Unauthorized();
+        }
+
+        context.Session.Clear();
+        context.Session.SetInt32("UserId", user.Id);
+        return Results.Ok(new { user = new UserResponseDto(user.Id, user.Email) });
+    }
 }
