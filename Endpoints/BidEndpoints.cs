@@ -1,4 +1,5 @@
 
+using Microsoft.AspNetCore.Mvc;
 using SimpleAuctions.DTOs;
 using SimpleAuctions.Repositories;
 
@@ -19,7 +20,7 @@ public static class BidEndpoints
     }
 
     // Handles GET requests. Fetches all bids placed on a specific auction.
-    public static async Task<IResult> GetBidsForAuction(int id, IAuctionRepository auctions, IBidRepository bids)
+    public static async Task<IResult> GetBidsForAuction(int id, [FromServices] IAuctionRepository auctions, [FromServices] IBidRepository bids)
     {   
         // Checks if auction found, if not returns 404  not Found.
         if (await auctions.GetById(id) is null) return Results.NotFound(); 
@@ -28,7 +29,7 @@ public static class BidEndpoints
     }
 
     // Handles POST requests, lets a loggedin buyer place a new bid on an auction.
-    public static async Task<IResult> PlaceBid(int id, CreateBidDto data, HttpContext context, IBidRepository repository)
+    public static async Task<IResult> PlaceBid(int id, CreateBidDto data, HttpContext context, [FromServices] IBidRepository repository)
     {
         // Checks the log in cookie/session
         // if buyerId is null then nobody is logged in returns 401 unauthorized.
