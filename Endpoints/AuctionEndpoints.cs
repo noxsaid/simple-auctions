@@ -21,14 +21,21 @@ public static class AuctionEndpoints
             var highest = history.FirstOrDefault();
             return Results.Ok(new
             {
-                auction.Id, auction.Name, auction.Description, auction.StartPrice,
-                auction.Category, auction.StartTime, auction.EndTime, auction.SellerId,
-                ended, currentPrice = highest?.Amount,
+                auction.Id,
+                auction.Name,
+                auction.Description,
+                auction.StartPrice,
+                auction.Category,
+                auction.StartTime,
+                auction.EndTime,
+                auction.SellerId,
+                ended,
+                currentPrice = highest?.Amount,
                 winnerId = ended ? highest?.BuyerId : null,
                 bids = history
             });
         });
-        
+
         //extracted userId here,reads userId from the session here so CreateAuction can be unit tested without mocking httpContext
         group.MapPost("", async (CreateAuctionDto data, HttpContext context, IAuctionRepository repository) =>
         await CreateAuction(data, context.Session.GetInt32("UserId"), repository));
@@ -58,7 +65,7 @@ public static class AuctionEndpoints
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200)
-            return Results.BadRequest(new { message = "Name (1-200 characters ) is required"});
+            return Results.BadRequest(new { message = "Name (1-200 characters ) is required" });
         if (string.IsNullOrWhiteSpace(data.Description))
             return Results.BadRequest(new { message = "Description is required" });
         if (data.StartPrice <= 0)
@@ -66,7 +73,7 @@ public static class AuctionEndpoints
         if (category is null)
             return Results.BadRequest(new { message = "Category must be Automatic or Manual" });
         if (data.StartTime.Year < 1000 || data.EndTime.Year < 1000 || data.EndTime <= now || data.EndTime <= data.StartTime)
-        return Results.BadRequest(new { message = "Name (1-200 characters) and a future endTime is required" });
+            return Results.BadRequest(new { message = "Name (1-200 characters) and a future endTime is required" });
 
         var auction = await repository.Create(
             data.Name.Trim(),
@@ -81,7 +88,7 @@ public static class AuctionEndpoints
         return Results.Created($"/api/auctions/{auction.Id}", auction);
     }
 
-        // returns the logged in sellers own auctions with their states
+    // returns the logged in sellers own auctions with their states
     public static async Task<IResult> GetMyAuctions(int? sellerId, IAuctionRepository auctions, BidRepository bids)
     {
         if (sellerId is null) return Results.Unauthorized();

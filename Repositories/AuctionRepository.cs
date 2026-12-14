@@ -35,7 +35,7 @@ public class AuctionRepository(IConfiguration configuration) : IAuctionRepositor
 
         List<Auction> auctions = [];
         while (await reader.ReadAsync())
-        auctions.Add(ReadAuction(reader));
+            auctions.Add(ReadAuction(reader));
         return auctions;
     }
 
