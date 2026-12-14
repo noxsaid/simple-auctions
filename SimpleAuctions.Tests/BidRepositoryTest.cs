@@ -1,4 +1,3 @@
-using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using MySqlConnector;
 using SimpleAuctions.Repositories;
@@ -6,7 +5,7 @@ using Xunit;
 
 namespace SimpleAuctions.Tests;
 
-public class BidRepositoryTest
+public class BidRepositoryTests
 {
     // Testing the rules with an empty/test database in datagrip.
     private const string ConnectionStr = 
@@ -49,8 +48,17 @@ public class BidRepositoryTest
         var seller= await userRepo.Create("seller@test.se","hashedpassword");
         var buyer= await userRepo.Create("buyer@test.se","hashedpassword");
 
-        // Create an auction that ends 2 days in the future
-        var auction= await auctionRepo.Create("Volvo v60",DateTimeOffset.UtcNow.AddDays(2), seller.Id);
+        // Create an auction that is already started and ends 2 days in the future.
+        var startTime = DateTimeOffset.UtcNow.AddHours(-1);
+        var endTime = DateTimeOffset.UtcNow.AddDays(2);
+        var auction = await auctionRepo.Create(
+            "Volvo V60",
+            "Classic Swedish sedan",
+            100m,
+            "Manual",
+            startTime,
+            endTime,
+            seller.Id);
 
         // Act
         // Create a bid, buyer places the first bid of 500.
@@ -74,7 +82,6 @@ public class BidRepositoryTest
         var savedBid= await bidRepo.GetByAuction(auction.Id);
         // Passes only if 1 row is saved in auction.
         Assert.Single(savedBid);
-
     }
 
     // Rejects bid lower or equal then current highest bid.
@@ -87,20 +94,27 @@ public class BidRepositoryTest
         var seller = await userRepo.Create("seller@test.se", "hashedpassword");
         var buyer1 = await userRepo.Create("buyer1@test.se", "hashedpassword");
         var buyer2 = await userRepo.Create("buyer2@test.se", "hashedpassword");
-        var auction = await auctionRepo.Create("Audi a5", DateTimeOffset.UtcNow.AddDays(2), seller.Id);
-    
-        await bidRepo.Create(auction.Id,500m,buyer1.Id);
+
+        var startTime = DateTimeOffset.UtcNow.AddHours(-1);
+        var endTime = DateTimeOffset.UtcNow.AddDays(2);
+        var auction = await auctionRepo.Create(
+            "Audi A5",
+            "Sport coupe",
+            100m,
+            "Automatic",
+            startTime,
+            endTime,
+            seller.Id);
+
+        await bidRepo.Create(auction.Id, 500m, buyer1.Id);
 
         // Act
         var lowResult= await bidRepo.Create(auction.Id,400m,buyer2.Id);
         var equalResult= await bidRepo.Create(auction.Id,500m,buyer2.Id);
 
         // Assert
-        // True if Auction exists in MySQL.
         Assert.True(lowResult.Found);
-        // NotNull if BidRules returned a rejection message.
         Assert.NotNull(lowResult.Error);
-        // Null if No bid was created.
         Assert.Null(lowResult.Bid);
 
         Assert.True(equalResult.Found);
@@ -111,7 +125,6 @@ public class BidRepositoryTest
         var saveResult= await bidRepo.GetByAuction(auction.Id);
         Assert.Single(saveResult);
         Assert.Equal(buyer1.Id, saveResult[0].BuyerId);
-
     }
 
     // Rejects bid after endtime.
@@ -123,14 +136,23 @@ public class BidRepositoryTest
 
         var seller = await userRepo.Create("seller@test.se", "hashedpassword");
         var buyer = await userRepo.Create("buyer@test.se", "hashedpassword");
-        var expiredAuction = await auctionRepo.Create("Expired Car", DateTimeOffset.UtcNow.AddHours(-1), seller.Id);
-        
+
+        var startTime = DateTimeOffset.UtcNow.AddDays(-2);
+        var endTime = DateTimeOffset.UtcNow.AddHours(-1);
+        var expiredAuction = await auctionRepo.Create(
+            "Expired Car",
+            "Ended auction",
+            100m,
+            "Manual",
+            startTime,
+            endTime,
+            seller.Id);
+
         // Act
         var result= await bidRepo.Create(expiredAuction.Id,1000m,buyer.Id);
 
         // Assert
         Assert.True(result.Found);
-        // NotNull if BidRules returned "Auction has already ended".
         Assert.NotNull(result.Error);
         Assert.Null(result.Bid);
 
@@ -152,10 +174,8 @@ public class BidRepositoryTest
         var fakeAuction= await bidRepo.Create(9999,1000m,buyerId:1);
 
         // Assert
-        // Found = false tells BidEndpoints to return 404 Not Found.
         Assert.False(fakeAuction.Found);
         Assert.NotNull(fakeAuction.Error);
         Assert.Null(fakeAuction.Bid);
-
     }
 }
