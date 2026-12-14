@@ -85,6 +85,36 @@ Samma format används för registrering och inloggning.
 { "name": "En gammal synt", "endTime": "2030-01-01T12:00:00Z" }
 ```
 
+### Registrering och inloggning
+
+#### Registrering (`POST /api/users`)
+* **E-post först** E-postadressen trimmas och görs till gemener (`Trim().ToLowerInvariant()`) innan validering
+* **E-postregler:**
+    * Max 254 tecken totalt och godkänd av `MailAddress`
+    * Max 64 tecken före `@`
+    * Minst en punkt i domänen, med text mellan punkter och minst 2 tecken efter sista punkten
+* **Lösenordsregel:** 1-128 tecken
+* **Statuskoder:**
+    * `201 Created` - Ny användare skapades
+    * `400 Bad Request` - Ogiltig e-post eller ogiltigt lösenord
+    * `409 Conflict` - E-postadressen är redan registrerad (avslöjar att e-postadressen redan finns; *user enumeration* via registrering)
+
+#### Inloggning och session (`/api/auth/login`)
+* **`POST /api/auth/login`:**
+    * `400 Bad Request`- E-post eller lösenord saknas, eller överskrider maxlängd (e-post > 254 tecken eller lösenord > 128 tecken)
+    * `401 Unauthorized`- Felaktiga inloggningsuppgifter
+    * `200 OK`- Lyckad inloggning; returnerar användarobjektet, sparar `UserId` i sessionen och sätter sessionscookien
+* **Varför samma `401`:** Fel lösenord, okänd e-post och ogiltig lagrad hash ger alla `401` så att man inte läcker om konton finns (*user enumeration*), samtidigt som ogiltig lagrad hash inte kraschar med 500
+* **`GET /api/auth/login`:** `200 OK` med `{authenticated: true, user}` om inloggad, annars `401 Unauthorized`
+* **`DELETE /api/auth/login`:** `204 No Content`- rensar sessionen och tar bort sessionscookien, även när man redan är utloggad
+
+#### Köra tester
+* **Enhetstester (Registrering + Inloggning):**
+```bash
+dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~UserEndpointsTests|FullyQualifiedName~AuthEndpointsTests"
+```
+* **Postman / Newman:** Importera Postman-collectionen och kör testerna i Postman, eller kör via CLI med Newman mot ett startat API och databas (med testanvändare/`{{registerEmail}}`, utan personliga konton)
+
 ## Avgränsning
 
 Sessionsinloggningen följer kursens pedagogiska exempel med `HttpContext.Session`. Lösenord hashats med ASP.NET Cores `PasswordHasher`, och hash returneras aldrig till klienten. Sessioner finns i processens minne, försvinner vid omstart och delas inte mellan instanser. Produktionsläge kräver HTTPS för cookien. Produktionsautentisering, sessionsrotation, CSRF-skydd och inloggningsbegränsning behöver behandlas före verklig användning. 

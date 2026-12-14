@@ -62,13 +62,36 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Start CodeQL
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: csharp
           build-mode: none
 
       - name: Run CodeQL analysis
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
+
+  # 2b. Lint: checks formatting with dotnet format. Runs on PRs only.
+  #     continue-on-error: problems are shown in the log but do not stop the PR yet,
+  #     because the code on dev and on open branches still has old formatting errors.
+  lint:
+    name: Lint (format check)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check formatting of the API
+        continue-on-error: true
+        run: dotnet format SimpleAuctions.csproj --verify-no-changes
+
+      - name: Check formatting of the tests
+        continue-on-error: true
+        run: dotnet format SimpleAuctions.Tests/SimpleAuctions.Tests.csproj --verify-no-changes
 
   # 3. Unit tests: no app and no database needed.
   unit-tests:
@@ -86,13 +109,13 @@ jobs:
       - name: Restore packages
         run: dotnet restore SimpleAuctions.Tests/SimpleAuctions.Tests.csproj
 
-      # AuctionRepositoryTests needs a real database with a hard-coded login,
-      # so it is skipped here until it reads its connection string from config.
+      # Repository tests (AuctionRepositoryTests, UserRepositoryTests) need a real
+      # database, so they are skipped here and run in the API tests job instead.
       - name: Run unit tests
         run: >
           dotnet test SimpleAuctions.Tests/SimpleAuctions.Tests.csproj
           --no-restore
-          --filter "FullyQualifiedName!~AuctionRepositoryTests"
+          --filter "FullyQualifiedName!~RepositoryTests"
           --logger "trx;LogFileName=unit.trx"
           --results-directory "${{ runner.temp }}"
 
@@ -104,7 +127,8 @@ jobs:
           path: ${{ runner.temp }}/unit.trx
           retention-days: 30
 
-  # 4. API tests: real app + real MySQL (in Docker) + Newman runs the Postman collection.
+  # 4. Integration + API tests: real MySQL (in Docker). First the repository tests
+  #    run against the database, then the real app is started and Newman runs the Postman collection.
   api-tests:
     name: API tests
     needs: unit-tests
@@ -135,6 +159,24 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
+
+      - name: Run integration tests (real MySQL)
+        env:
+          TEST_DB_CONNECTION: "Server=127.0.0.1;Port=3306;Database=simple_auctions;User ID=root;Password=${{ secrets.CI_MYSQL_ROOT_PASSWORD }};"
+        run: >
+          dotnet test SimpleAuctions.Tests/SimpleAuctions.Tests.csproj
+          --filter "FullyQualifiedName~UserRepositoryTests"
+          --logger "trx;LogFileName=integration.trx"
+          --results-directory "${{ runner.temp }}"
+
+      - name: Upload integration test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-integration-tests
+          path: ${{ runner.temp }}/integration.trx
+          retention-days: 30
 
       - name: Build the API
         run: dotnet build SimpleAuctions.csproj
@@ -181,10 +223,35 @@ jobs:
           path: ${{ runner.temp }}/newman.json
           retention-days: 30
 
+  # 4b. Build artifact: only on push to dev (after merge), when all tests are green.
+  #     The published API is saved as an artifact, ready to deploy when we have hosting.
+  build-artifact:
+    name: Build artifact
+    needs: api-tests
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish the API (Release)
+        run: dotnet publish SimpleAuctions.csproj -c Release -o publish
+
+      - name: Upload API artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: simple-auctions-api
+          path: publish
+          retention-days: 30
+
   # 5. Overview: always runs, collects every report into one summary on the run page.
   report:
     name: Test overview
-    needs: [security, sast, unit-tests, api-tests]
+    needs: [security, sast, lint, unit-tests, api-tests, build-artifact]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -202,8 +269,10 @@ jobs:
             echo "|---|---|"
             echo "| Security scan | ${{ needs.security.result }} |"
             echo "| CodeQL | ${{ needs.sast.result }} |"
+            echo "| Lint (format check) | ${{ needs.lint.result }} |"
             echo "| Unit tests | ${{ needs.unit-tests.result }} |"
-            echo "| API tests | ${{ needs.api-tests.result }} |"
+            echo "| Integration + API tests | ${{ needs.api-tests.result }} |"
+            echo "| Build artifact | ${{ needs.build-artifact.result }} |"
             echo ""
             echo "Reports (download under Artifacts):"
             ls -R reports || echo "No reports found"

@@ -10,20 +10,7 @@ public static class AuthEndpoints
     public static void MapAuthEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auth/login");
-        group.MapPost("", async (LoginDto data, HttpContext context, IUserRepository repository,
-            IPasswordHasher<User> hasher) =>
-        {
-            if (string.IsNullOrWhiteSpace(data.Email) || string.IsNullOrEmpty(data.Password)
-                || data.Email.Length > 254 || data.Password.Length > 128)
-                return Results.BadRequest(new { message = "Email and password are required." });
-            var user = await repository.GetByEmail(data.Email.Trim().ToLowerInvariant());
-            if (user is null || hasher.VerifyHashedPassword(user, user.PasswordHash, data.Password)
-                == PasswordVerificationResult.Failed)
-                return Results.Unauthorized();
-            context.Session.Clear();
-            context.Session.SetInt32("UserId", user.Id);
-            return Results.Ok(new { user = new UserResponseDto(user.Id, user.Email) });
-        });
+        group.MapPost("", Login);
         group.MapGet("", async (HttpContext context, IUserRepository repository) =>
         {
             int? id = context.Session.GetInt32("UserId");
@@ -38,5 +25,43 @@ public static class AuthEndpoints
             context.Response.Cookies.Delete("SimpleAuctions.Session");
             return Results.NoContent();
         });
+    }
+
+    public static async Task<IResult> Login(
+        LoginDto data,
+        HttpContext context,
+        IUserRepository repository,
+        IPasswordHasher<User> hasher)
+    {
+        if (string.IsNullOrWhiteSpace(data.Email) || string.IsNullOrEmpty(data.Password)
+            || data.Email.Length > 254 || data.Password.Length > 128)
+        {
+            return Results.BadRequest(new { message = "Email and password are required." });
+        }
+
+        var user = await repository.GetByEmail(data.Email.Trim().ToLowerInvariant());
+        if (user is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        PasswordVerificationResult verificationResult;
+        try
+        {
+            verificationResult = hasher.VerifyHashedPassword(user, user.PasswordHash, data.Password);
+        }
+        catch (FormatException)
+        {
+            return Results.Unauthorized();
+        }
+
+        if (verificationResult == PasswordVerificationResult.Failed)
+        {
+            return Results.Unauthorized();
+        }
+
+        context.Session.Clear();
+        context.Session.SetInt32("UserId", user.Id);
+        return Results.Ok(new { user = new UserResponseDto(user.Id, user.Email) });
     }
 }
