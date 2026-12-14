@@ -13,13 +13,13 @@ public static class UserEndpoints
     {
         app.MapPost("/api/users", RegisterUser);
 
-        app.MapGet("/api/users/{id:int}", async (int id, HttpContext context, IUserRepository repository)  =>
+        app.MapGet("/api/users/{id:int}", async (int id, HttpContext context, IUserRepository repository) =>
         {
-           int? userId = context.Session.GetInt32("UserId");
-           if (userId is null) return Results.Unauthorized();
-           if (id != userId) return Results.StatusCode(403);
-           var user = await repository.GetById(id);
-           return user is null ? Results.NotFound() : Results.Ok(new UserResponseDto(user.Id, user.Email)); 
+            int? userId = context.Session.GetInt32("UserId");
+            if (userId is null) return Results.Unauthorized();
+            if (id != userId) return Results.StatusCode(403);
+            var user = await repository.GetById(id);
+            return user is null ? Results.NotFound() : Results.Ok(new UserResponseDto(user.Id, user.Email));
         });
     }
 
@@ -30,7 +30,7 @@ public static class UserEndpoints
     {
         string email = data.Email?.Trim().ToLowerInvariant() ?? "";
         if (email.Length > 254 || !MailAddress.TryCreate(email, out var address) || address.User.Length > 64
-            || address.Address != email || address.Host.LastIndexOf('.') < 0 
+            || address.Address != email || address.Host.LastIndexOf('.') < 0
             || address.Host.Length - address.Host.LastIndexOf('.') - 1 < 2
             || string.IsNullOrWhiteSpace(data.Password) || data.Password.Length > 128)
             return Results.BadRequest(new { message = "A valid email and password (1–128 characters) are required." });
@@ -43,7 +43,7 @@ public static class UserEndpoints
         }
         catch (MySqlException ex) when (ex.Number == 1062)
         {
-            return Results.Conflict(new { message = "Email is already registered."});
+            return Results.Conflict(new { message = "Email is already registered." });
         }
     }
 
