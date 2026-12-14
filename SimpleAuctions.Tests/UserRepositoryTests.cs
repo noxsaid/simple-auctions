@@ -1,5 +1,10 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using MySqlConnector;
+using SimpleAuctions.DTOs;
+using SimpleAuctions.Endpoints;
+using SimpleAuctions.Models;
 using SimpleAuctions.Repositories;
 using Xunit;
 
@@ -68,5 +73,27 @@ public class UserRepositoryTests
 
         // Assert
         Assert.Equal(1062, exception.Number);
+    }
+
+    [Fact]
+    public async Task RegisterUser_SameEmailTwice_ReturnsCreatedThenConflict()
+    {
+        // Arrange
+        var config = BuildConfig();
+        var repo = new UserRepository(config);
+        var hasher = new PasswordHasher<User>();
+        var email = $"reg-{Guid.NewGuid()}@email.se";
+        var password = "TestPassword123!";
+        var data = new CreateUserDto(email, password);
+
+        // Act
+        var first = await UserEndpoints.RegisterUser(data, repo, hasher);
+        var second = await UserEndpoints.RegisterUser(data, repo, hasher);
+
+        // Assert
+        var firstStatus = Assert.IsAssignableFrom<IStatusCodeHttpResult>(first);
+        var secondStatus = Assert.IsAssignableFrom<IStatusCodeHttpResult>(second);
+        Assert.Equal(StatusCodes.Status201Created, firstStatus.StatusCode);
+        Assert.Equal(StatusCodes.Status409Conflict, secondStatus.StatusCode);
     }
 }
