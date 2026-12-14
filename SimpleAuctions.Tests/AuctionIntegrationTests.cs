@@ -5,6 +5,8 @@ using SimpleAuctions.Rules;
 
 namespace SimpleAuctions.Tests;
 
+[Collection("Database")]
+[Trait("Category", "Integration")]
 public class AuctionIntegrationTests
 {
     private readonly IConfiguration testConfig;
@@ -103,8 +105,8 @@ public class AuctionIntegrationTests
         var buyer2 = await users.Create("buyer2@test.se", "hash3");
 
         var createdAuction = await auctions.Create("BMW X5", DateTimeOffset.UtcNow.AddHours(1), seller.Id);
-        var firstBid = await bids.Create(createdAuction.Id, 85000m, buyer1.Id);
-        var secondBid = await bids.Create(createdAuction.Id, 70000m, buyer2.Id);
+        var firstBid = await bids.Create(createdAuction.Id, 70000m, buyer2.Id);
+        var secondBid = await bids.Create(createdAuction.Id, 85000m, buyer1.Id);
         Assert.Null(firstBid.Error);
         Assert.Null(secondBid.Error);
 
