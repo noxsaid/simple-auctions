@@ -5,11 +5,13 @@ using Xunit;
 
 namespace SimpleAuctions.Tests;
 
+[Collection("Database")]
 public class BidRepositoryTests
 {
-    // Testing the rules with an empty/test database in datagrip.
-    private const string ConnectionStr = 
-    "Server=localhost;Port=3306;Database=simple_auctions_test;User ID=auctionuser;Password=testing8934;";
+    // CI sets this from GitHub secrets. Locally, everyone sets it to their own TEST database.
+    private static string ConnectionStr =>
+        Environment.GetEnvironmentVariable("TEST_DB_CONNECTION")
+        ?? throw new InvalidOperationException("Set TEST_DB_CONNECTION to a TEST database connection string.");
 
     // Method that cleans the database before every test and returns all 3 repositories that are ready to use.
     private static async Task<(UserRepository userRepo, AuctionRepository auctionRepo, BidRepository bidRepo)> SetupCleanDatabaseAsync()

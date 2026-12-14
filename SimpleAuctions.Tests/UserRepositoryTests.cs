@@ -4,6 +4,7 @@ using Xunit;
 
 namespace SimpleAuctions.Tests;
 
+[Collection("Database")]
 public class UserRepositoryTests
 {
     private static IConfiguration BuildConfig()

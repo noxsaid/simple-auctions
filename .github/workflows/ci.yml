@@ -109,7 +109,7 @@ jobs:
       - name: Restore packages
         run: dotnet restore SimpleAuctions.Tests/SimpleAuctions.Tests.csproj
 
-      # Repository tests (AuctionRepositoryTests, UserRepositoryTests) need a real
+      # Repository tests (AuctionRepositoryTests, BidRepositoryTests, UserRepositoryTests) need a real
       # database, so they are skipped here and run in the API tests job instead.
       - name: Run unit tests
         run: >
@@ -166,7 +166,7 @@ jobs:
           TEST_DB_CONNECTION: "Server=127.0.0.1;Port=3306;Database=simple_auctions;User ID=root;Password=${{ secrets.CI_MYSQL_ROOT_PASSWORD }};"
         run: >
           dotnet test SimpleAuctions.Tests/SimpleAuctions.Tests.csproj
-          --filter "FullyQualifiedName~UserRepositoryTests"
+          --filter "FullyQualifiedName~RepositoryTests"
           --logger "trx;LogFileName=integration.trx"
           --results-directory "${{ runner.temp }}"
 
