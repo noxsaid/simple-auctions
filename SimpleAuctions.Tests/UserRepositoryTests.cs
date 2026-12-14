@@ -35,4 +35,19 @@ public class UserRepositoryTests
         Assert.Equal(created.Id, fetched.Id);
         Assert.Equal(email, fetched.Email);
     }
+
+    [Fact]
+    public async Task GetByEmail_UnknownEmail_ReturnsNull()
+    {
+        // Arrange 
+        var config = BuildConfig();
+        var repo = new UserRepository(config);
+        var email = $"unknown-{Guid.NewGuid()}@email.se";
+
+        // Act
+        var fetched = await repo.GetByEmail(email);
+
+        // Assert
+        Assert.Null(fetched);
+    }
 }
