@@ -14,10 +14,10 @@ public class AuctionQueryRulesTests
         // Create two ended and two ongoing auctions.
         var auctions = new List<Auction>
         {
-            new() { Id = 1, Name = "Ended past", EndTime = Now.AddMinutes(-10), SellerId = 1 },
-            new() { Id = 2, Name = "Ended exact", EndTime = Now, SellerId = 1 },
-            new() { Id = 3, Name = "Active soon", EndTime = Now.AddHours(1), SellerId = 1 },
-            new() { Id = 4, Name = "Active later", EndTime = Now.AddHours(5), SellerId = 1 }
+            new Auction(2, "Ended exact", Now, 1),
+            new Auction(1, "Ended past", Now.AddMinutes(-10), 1),
+            new Auction(3, "Active soon", Now.AddHours(1), 1),
+            new Auction(4, "Active later", Now.AddHours(5), 1)
         };
 
         // Filter active auctions without sorting.
@@ -41,14 +41,14 @@ public class AuctionQueryRulesTests
         //Create one auction with and one without bids.
         var auctions = new List<Auction>
         {
-            new() { Id = 1, Name = "With bids", EndTime = Now.AddHours(2), SellerId = 1 },
-            new() { Id = 2, Name = "Without bids", EndTime = Now.AddHours(3), SellerId = 1 }
+            new Auction(1, "With bids", Now.AddHours(2), 1),
+            new Auction(2, "Without bids", Now.AddHours(3), 1)
         };
 
         var bids = new List<Bid>
         {
-            new() { Id = 1, AuctionId = 1, Amount = 50000m, BuyerId = 2, Time = Now.AddMinutes(-5) },
-            new() { Id = 2, AuctionId = 1, Amount = 62000m, BuyerId = 3, Time = Now.AddMinutes(-1) }
+            new Bid(1, 50000m, Now.AddMinutes(-5), BuyerId:2, AuctionId:1),
+            new Bid(2, 62000m, Now.AddMinutes(-1), BuyerId:3, AuctionId:1)
         };
 
         var result = AuctionQueryRules.GetActiveAuctions(auctions, bids, sort: null, Now);
@@ -70,9 +70,9 @@ public class AuctionQueryRulesTests
         // Create three active auctions with different EndTimes.
         var auctions = new List<Auction>
         {
-            new() { Id = 1, Name = "In 1h", EndTime = Now.AddHours(5), SellerId = 1 },
-            new() { Id = 2, Name = "In 2h", EndTime = Now.AddHours(1), SellerId = 1 },
-            new() { Id = 3, Name = "In 3h", EndTime = Now.AddHours(3), SellerId = 1 }
+            new Auction(1, "In 1h", Now.AddHours(5), 1),
+            new Auction(2, "In 2h", Now.AddHours(1), 1),
+            new Auction(3, "In 3h", Now.AddHours(3), 1)
         };
 
         // Fetch active auctions with no sort parameter.
@@ -89,16 +89,16 @@ public class AuctionQueryRulesTests
     {
         var auctions = new List<Auction>
         {
-            new() { Id = 1, Name = "Expensive", EndTime = Now.AddHours(2), SellerId = 1 },
-            new() { Id = 2, Name = "No bids", EndTime = Now.AddHours(1), SellerId = 1 },
-            new() { Id = 3, Name = "Cheaper", EndTime = Now.AddHours(3), SellerId = 1 }
+            new Auction(1, "Expensive", Now.AddHours(2), 1),
+            new Auction(2, "No bids", Now.AddHours(1), 1),
+            new Auction(3, "Cheaper", Now.AddHours(3), 1)
         };
 
         //Added bids to expensive and cheaper auctions.
         var bids = new List<Bid>
         {
-            new() { Id = 1, AuctionId = 1, Amount = 80000m, BuyerId = 2, Time = Now.AddMinutes(-2) },
-            new() { Id = 2, AuctionId = 3, Amount = 25000m, BuyerId = 3, Time = Now.AddMinutes(-1) }
+            new Bid(1, 80000m, Now.AddMinutes(-2), BuyerId:2, AuctionId:1),
+            new Bid(2, 25000m, Now.AddMinutes(-1), BuyerId:3, AuctionId:3)
         };
 
         // Fetch active auctions sorted by ascending price.
@@ -115,14 +115,14 @@ public class AuctionQueryRulesTests
     {
         var auctions = new List<Auction>
         {
-            new() { Id = 1, Name = "Expensive", EndTime = Now.AddHours(3), SellerId = 1 },
-            new() { Id = 2, Name = "No bids", EndTime = Now.AddHours(1), SellerId = 1 },
-            new() { Id = 3, Name = "Cheaper", EndTime = Now.AddHours(2), SellerId = 1 }
+            new Auction(1, "Expensive", Now.AddHours(3), 1),
+            new Auction(2, "No bids", Now.AddHours(1), 1),
+            new Auction(3, "Cheaper", Now.AddHours(2), 1)
         };
         var bids = new List<Bid>
         {
-            new() { Id = 1, AuctionId = 1, Amount = 80000m, BuyerId = 2, Time = Now.AddMinutes(-2) },
-            new() { Id = 2, AuctionId = 3, Amount = 25000m, BuyerId = 3, Time = Now.AddMinutes(-1) }
+            new Bid(1, 80000m, Now.AddMinutes(-2), BuyerId:2, AuctionId:1),
+            new Bid(2, 25000m, Now.AddMinutes(-1), BuyerId:3, AuctionId:3)
         };
 
         var result = AuctionQueryRules.GetActiveAuctions(auctions, bids, sort: "priceDesc", Now);
@@ -138,9 +138,9 @@ public class AuctionQueryRulesTests
         //Three different active auctions with different IDs and EndTimes.
         var auctions = new List<Auction>
         {
-            new() { Id = 10, Name = "Oldest", EndTime = Now.AddHours(1), SellerId = 1 },
-            new() { Id = 30, Name = "Newest", EndTime = Now.AddHours(2), SellerId = 1 },
-            new() { Id = 20, Name = "Middle", EndTime = Now.AddHours(3), SellerId = 1 }
+            new Auction(10, "Oldest", Now.AddHours(1), 1),
+            new Auction(30, "Newest", Now.AddHours(2), 1),
+            new Auction(20, "Middle", Now.AddHours(3), 1)
         };
 
         //Fetch auctions by newest first
@@ -158,7 +158,7 @@ public class AuctionQueryRulesTests
         // Create valid active auction
         var auctions = new List<Auction>
         {
-            new() { Id = 1, Name = "Volvo", EndTime = Now.AddHours(1), SellerId = 1}
+            new Auction(1, "Volvo", Now.AddHours(1), 1)
         };
 
         // Call with unsupported sort value
