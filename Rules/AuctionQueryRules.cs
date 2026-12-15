@@ -39,8 +39,55 @@ public static class AuctionQueryRules
                 "Invalid sort parameter. Allowed values: EndingSoon, priceAsc, priceDesc, newest"
             );
         }
-        return new AuctionQueryResult([], null);
+
+        // Group bids per auction to get highest bid and bid count.
+        var bidsByAuction = bids.GroupBy(b => b.AuctionId)
+        .ToDictionary(g => g.Key, g => g.ToList());
+
+        //Filter out ended auctions and build summaries.
+        var activeAuctions = auctions
+        .Where(a => a.EndTime > now)
+        .Select(a =>
+        {
+            bidsByAuction.TryGetValue(a.Id, out var auctionBids);
+            decimal? currentPrice = auctionBids is { Count: > 0 }
+            ? auctionBids.Max(b => b.Amount)
+            : null;
+
+            return new ActiveAuctionSummary(
+a.Id,
+a.Name,
+a.EndTime,
+a.SellerId,
+false,
+"ongoing",
+currentPrice,
+auctionBids?.Count ?? 0
+            );
+        });
+
+
+        //Apply the requested sort order.
+        var sorted = normalizedSort.ToLowerInvariant() switch
+        {
+            "priceasc" => activeAuctions
+            .OrderBy(a => a.CurrentPrice ?? 0m)
+            .ThenBy(a => a.EndTime),
+
+            "pricedesc" => activeAuctions
+            .OrderByDescending(a => a.CurrentPrice ?? 0m)
+            .ThenBy(a => a.EndTime),
+
+            "newest" => activeAuctions
+            .OrderByDescending(a => a.Id),
+            _ => activeAuctions
+            .OrderBy(a => a.EndTime)
+            .ThenBy(a => a.Id)
+        };
+
+        return new AuctionQueryResult(sorted.ToList(), null);
     }
+
 
     private static bool IsValidSort(string sort) =>
     sort.Equals("endingSoon", StringComparison.OrdinalIgnoreCase) ||
