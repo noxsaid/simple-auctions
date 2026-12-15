@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using MySqlConnector;
 using SimpleAuctions.Repositories;
+using SimpleAuctions.Models;
 using Xunit;
 namespace SimpleAuctions.Tests;
 
@@ -42,4 +43,70 @@ public class AuctionRepositoryTests
         Assert.Equal("Volvo 740 GL", fetchedCar.Name);
         Assert.Equal(seller.Id, fetchedCar.SellerId);
     }
+
+    [Fact]
+public async Task GetAuctionsBidOnByUser_ReturnsOnlyAuctionsBidOnIncludingEnded()
+{
+    var config = new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:AuctionDatabase"] = ConnectionStr
+        })
+        .Build();
+
+    var userRepo = new UserRepository(config);
+    var auctionRepo = new AuctionRepository(config);
+    var bidRepo = new BidRepository(config);
+
+    var unique = Guid.NewGuid().ToString("N");
+    var bidder = await userRepo.Create($"{unique}@test.se", "test-hash");
+    var seller = await userRepo.Create($"{Guid.NewGuid():N}@test.se", "test-hash");
+
+    Auction? endedAuction = null;
+    Auction? unbidAuction = null;
+
+    try
+    {
+        endedAuction = await auctionRepo.Create(
+            $"Ended {unique}", DateTimeOffset.UtcNow.AddDays(-1), seller.Id);
+        unbidAuction = await auctionRepo.Create(
+            $"No bid {unique}", DateTimeOffset.UtcNow.AddDays(1), seller.Id);
+
+        var bid = await bidRepo.Create(endedAuction.Id, 10.00m, bidder.Id);
+        Assert.Null(bid.Error);
+        Assert.NotNull(bid.Bid);
+
+        var results = await auctionRepo.GetAuctionsBidOnByUser(bidder.Id);
+
+        Assert.Contains(results, auction => auction.Id == endedAuction.Id);
+        Assert.DoesNotContain(results, auction => auction.Id == unbidAuction.Id);
+        Assert.Single(results, auction => auction.Id == endedAuction.Id);
+    }
+    finally
+    {
+        await using var connection = new MySqlConnection(ConnectionStr);
+        await connection.OpenAsync();
+
+        if (endedAuction is not null && unbidAuction is not null)
+        {
+            await using var deleteBids = new MySqlCommand(
+                "DELETE FROM bids WHERE auction_id IN (@ended, @unbid);", connection);
+            deleteBids.Parameters.AddWithValue("@ended", endedAuction.Id);
+            deleteBids.Parameters.AddWithValue("@unbid", unbidAuction.Id);
+            await deleteBids.ExecuteNonQueryAsync();
+
+            await using var deleteAuctions = new MySqlCommand(
+                "DELETE FROM auctions WHERE id IN (@ended, @unbid);", connection);
+            deleteAuctions.Parameters.AddWithValue("@ended", endedAuction.Id);
+            deleteAuctions.Parameters.AddWithValue("@unbid", unbidAuction.Id);
+            await deleteAuctions.ExecuteNonQueryAsync();
+        }
+
+        await using var deleteUsers = new MySqlCommand(
+            "DELETE FROM users WHERE id IN (@bidder, @seller);", connection);
+        deleteUsers.Parameters.AddWithValue("@bidder", bidder.Id);
+        deleteUsers.Parameters.AddWithValue("@seller", seller.Id);
+        await deleteUsers.ExecuteNonQueryAsync();
+    }
+}
 }
