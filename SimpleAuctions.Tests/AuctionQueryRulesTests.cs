@@ -50,15 +50,35 @@ public class AuctionQueryRulesTests
             new() { Id = 1, AuctionId = 1, Amount = 50000m, BuyerId = 2, Time = Now.AddMinutes(-5) },
             new() { Id = 2, AuctionId = 1, Amount = 62000m, BuyerId = 3, Time = Now.AddMinutes(-1) }
         };
-    
-    var result = AuctionQueryRules.GetActiveAuctions(auctions, bids, sort: null, Now);
 
+        var result = AuctionQueryRules.GetActiveAuctions(auctions, bids, sort: null, Now);
+
+        Assert.Null(result.Error);
+        var withBids = Assert.Single(result.Auctions!, a => a.Id == 1);
+        Assert.Equal(62000m, withBids.CurrentPrice);
+        Assert.Equal(2, withBids.BidCount);
+
+        var withoutBids = Assert.Single(result.Auctions!, a => a.Id == 2);
+        Assert.Null(withoutBids.CurrentPrice);
+        Assert.Equal(0, withoutBids.BidCount);
+    }
+     
+    // Unit test 3: Default sorting orders active auctions by ending soonest first
+    [Fact]
+    public void GetActiveAuctions_DefaultSort_OrdersByEndingSoonestFirst()
+    {
+        // Create three active auctions with different EndTimes.
+        var auctions = new List<Auction>
+        {
+            new() { Id = 1, Name = "In 1h", EndTime = Now.AddHours(5), SellerId = 1 },
+            new() { Id = 2, Name = "In 2h", EndTime = Now.AddHours(1), SellerId = 1 },
+            new() { Id = 3, Name = "In 3h", EndTime = Now.AddHours(3), SellerId = 1 },
+        };
+
+        // Fetch active auctions with no sort parameter.
+        var result = AuctionQueryRules.GetActiveAuctions(auctions, [], sort: null, Now);
+
+    // Verify the auctions are ordered from earliest to latest EndTime.
     Assert.Null(result.Error);
-    var withBids = Assert.Single(result.Auctions!, a => a.Id == 1);
-    Assert.Equal(62000m, withBids.CurrentPrice);
-    Assert.Equal(2, withBids.BidCount);
-
-    var withoutBids = Assert.Single(result.Auctions!, a => a.Id == 2);
-    Assert.Null(withoutBids.CurrentPrice);
-    Assert.Equal(0, withoutBids.BidCount);
-}
+    Assert.Equal([2, 3, 1], result.Auctions!.Select(a => a.Id));
+    }
