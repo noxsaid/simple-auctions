@@ -131,7 +131,7 @@ public class AuctionQueryRulesTests
         Assert.Equal([1, 3, 2], result.Auctions!.Select(a => a.Id));
     }
 
-    //Test 6: SOrting by newest orders active auctions by highest ID first.
+    //Test 6: Sorting by newest orders active auctions by highest ID first.
     [Fact]
     public void GetActiveAuctions_SortByNewest_OrdersByIdDescending()
     {
@@ -150,3 +150,22 @@ public class AuctionQueryRulesTests
         Assert.Null(result.Error);
         Assert.Equal([30, 20, 10], result.Auctions!.Select(a => a.Id));
     }
+
+    //Test 7: Invalid sort parameter returns error
+    [Fact]
+    public void GetActiveAuctions_InvalidSortParameter_ReturnsError()
+    {
+        // Create valid active auction
+        var auctions = new List<Auction>
+        {
+            new() { Id = 1, Name = "Volvo", EndTime = Now.AddHours(1), SellerId = 1}
+        };
+
+        // Call with unsupported sort value
+        var result = AuctionQueryRules.GetActiveAuctions(auctions, [], sort: "invalidSort", Now);
+
+        // Verify error is returned and no auctions list is included.
+        Assert.NotNull(result.Error);
+        Assert.Null(result.Auctions);
+    }
+}
