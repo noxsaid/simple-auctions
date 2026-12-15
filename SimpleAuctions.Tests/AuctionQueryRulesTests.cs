@@ -126,7 +126,27 @@ public class AuctionQueryRulesTests
         };
 
         var result = AuctionQueryRules.GetActiveAuctions(auctions, bids, sort: "priceDesc", Now);
-        
+
         Assert.Null(result.Error);
         Assert.Equal([1, 3, 2], result.Auctions!.Select(a => a.Id));
+    }
+
+    //Test 6: SOrting by newest orders active auctions by highest ID first.
+    [Fact]
+    public void GetActiveAuctions_SortByNewest_OrdersByIdDescending()
+    {
+        //Three different active auctions with different IDs and EndTimes.
+        var auctions = new List<Auction>
+        {
+            new() { Id = 10, Name = "Oldest", EndTime = Now.AddHours(1), SellerId = 1 },
+            new() { Id = 30, Name = "Newest", EndTime = Now.AddHours(2), SellerId = 1 },
+            new() { Id = 20, Name = "Middle", EndTime = Now.AddHours(3), SellerId = 1 }
+        };
+
+        //Fetch auctions by newest first
+        var result = AuctionQueryRules.GetActiveAuctions(auctions, [], sort: "newest", Now);
+
+        //Verify that auctions are ordered highest to lowest ID.
+        Assert.Null(result.Error);
+        Assert.Equal([30, 20, 10], result.Auctions!.Select(a => a.Id));
     }
