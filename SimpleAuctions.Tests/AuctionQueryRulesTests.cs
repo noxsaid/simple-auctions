@@ -33,4 +33,32 @@ public class AuctionQueryRulesTests
             Assert.Equal("ongoing", a.Status);
         });
     }
+
+    // Unit test 2: Active auctions calculate highest bid as current price and count bids.
+    [Fact]
+    public void GetActiveAuctions_CalculatesCurrentPriceAndBidCount()
+    {
+        //Create one auction with and one without bids.
+        var auctions = new List<Auction>
+        {
+            new() { Id = 1, Name = "With bids", EndTime = Now.AddHours(2), SellerId = 1 },
+            new() { Id = 2, Name = "Without bids", EndTime = Now.AddHours(3), SellerId = 1 }
+        };
+
+        var bids = new List<Bid>
+        {
+            new() { Id = 1, AuctionId = 1, Amount = 50000m, BuyerId = 2, Time = Now.AddMinutes(-5) },
+            new() { Id = 2, AuctionId = 1, Amount = 62000m, BuyerId = 3, Time = Now.AddMinutes(-1) }
+        };
+    
+    var result = AuctionQueryRules.GetActiveAuctions(auctions, bids, sort: null, Now);
+
+    Assert.Null(result.Error);
+    var withBids = Assert.Single(result.Auctions!, a => a.Id == 1);
+    Assert.Equal(62000m, withBids.CurrentPrice);
+    Assert.Equal(2, withBids.BidCount);
+
+    var withoutBids = Assert.Single(result.Auctions!, a => a.Id == 2);
+    Assert.Null(withoutBids.CurrentPrice);
+    Assert.Equal(0, withoutBids.BidCount);
 }
