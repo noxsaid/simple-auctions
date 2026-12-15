@@ -34,13 +34,15 @@ public class BidRepository(IConfiguration configuration) : IBidRepository
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
 
-        // Fetches endtime and seller id (instead of just id as before)
+        // Fetches startprice, starttime, endtime and seller id (instead of just id as before)
+        decimal startPrice;          
+        DateTimeOffset startTime;
         DateTimeOffset endTime;
         int sellerId;
 
-        // Checks if the auction exists and grabs the end time and seller id from it.
+        // Checks if the auction exists and grabs the start price, start time, end time and seller id from it.
         await using (var auctioncommand = new MySqlCommand(
-            "SELECT end_time, seller_id FROM auctions WHERE id = @id;", connection))
+            "SELECT start_price, start_time, end_time, seller_id FROM auctions WHERE id = @id;", connection))
         {
             auctioncommand.Parameters.AddWithValue("@id", auctionId);
             await using var reader = await auctioncommand.ExecuteReaderAsync();
@@ -50,6 +52,8 @@ public class BidRepository(IConfiguration configuration) : IBidRepository
                 return (null, "Auction not found.", false);
 
             // Converts the Mysql DateTime to utc DateTimeOffSet.
+            startPrice = reader.GetDecimal("start_price"); 
+            startTime = new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("start_time"), DateTimeKind.Utc));
             endTime = new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc));
             sellerId = reader.GetInt32("seller_id");
         }
@@ -72,9 +76,9 @@ public class BidRepository(IConfiguration configuration) : IBidRepository
         }
 
         // "now" gets current UTC time.
-        // All the 6 arguments/rules in BidRules.validate.
+        // All the 8 arguments/rules in BidRules.validate.
         var now = DateTimeOffset.UtcNow;
-        string? error = BidRules.Validate(amount, currentHighestbid, buyerId, sellerId, now, endTime);
+        string? error = BidRules.Validate(amount,startPrice, currentHighestbid, buyerId, sellerId, now, startTime, endTime);
         if (error is not null)
             return (null, error, true);
 

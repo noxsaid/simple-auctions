@@ -180,4 +180,60 @@ public class BidRepositoryTests
         Assert.NotNull(fakeAuction.Error);
         Assert.Null(fakeAuction.Bid);
     }
+
+    // Rejects bid that are placed before the auctions start time
+    [Fact]
+    public async Task Create_BidBeforeStartTime_ReturnsErrorAndDoesNotSave()
+    {
+        var (userRepo, auctionRepo, bidRepo) = await SetupCleanDatabaseAsync();
+
+        var seller = await userRepo.Create("testseller@test.se", "hashedpassword");
+        var buyer = await userRepo.Create("testbuyer@test.se", "hashedpassword");
+
+        var startTime = DateTimeOffset.UtcNow.AddHours(1);
+        var endTime = DateTimeOffset.UtcNow.AddDays(2);
+        var futureAuction = await auctionRepo.Create(
+            "Future Car",
+            "Not started yet",
+            100m,
+            "Manual",
+            startTime,
+            endTime,
+            seller.Id);
+        // buyer places valid bid on auction that hasnt started
+        var result = await bidRepo.Create(futureAuction.Id, 200m, buyer.Id);
+
+        Assert.True(result.Found);
+        Assert.NotNull(result.Error);
+        Assert.Null(result.Bid);
+        Assert.Empty(await bidRepo.GetByAuction(futureAuction.Id));
+    }
+
+    // test verifying bidrepository rejects first bid below start price
+    [Fact]
+    public async Task Create_FirstBidBelowStartPrice_ReturnsErrorAndDoesNotSave()
+    {
+        var (userRepo, auctionRepo, bidRepo) = await SetupCleanDatabaseAsync();
+
+        var seller = await userRepo.Create("testseller@test.se", "hashedpassword");
+        var buyer = await userRepo.Create("testbuyer@test.se", "hashedpassword");
+
+        var startTime = DateTimeOffset.UtcNow.AddHours(-1);
+        var endTime = DateTimeOffset.UtcNow.AddDays(2);
+        var auction = await auctionRepo.Create(
+            "Expensive Car",
+            "High start price",
+            50000m,
+            "Automatic",
+            startTime,
+            endTime,
+            seller.Id);
+        // buyer places the first bid of 49999 which is lower than start price
+        var result = await bidRepo.Create(auction.Id, 49999m, buyer.Id);
+
+        Assert.True(result.Found);
+        Assert.NotNull(result.Error);
+        Assert.Null(result.Bid);
+        Assert.Empty(await bidRepo.GetByAuction(auction.Id));
+    }
 }
