@@ -17,7 +17,7 @@ public class AuctionQueryRulesTests
             new() { Id = 1, Name = "Ended past", EndTime = Now.AddMinutes(-10), SellerId = 1 },
             new() { Id = 2, Name = "Ended exact", EndTime = Now, SellerId = 1 },
             new() { Id = 3, Name = "Active soon", EndTime = Now.AddHours(1), SellerId = 1 },
-            new() { Id = 4, Name = "Active later", EndTime = Now.AddHours(5), SellerId = 1 },
+            new() { Id = 4, Name = "Active later", EndTime = Now.AddHours(5), SellerId = 1 }
         };
 
         // Filter active auctions without sorting.
@@ -72,7 +72,7 @@ public class AuctionQueryRulesTests
         {
             new() { Id = 1, Name = "In 1h", EndTime = Now.AddHours(5), SellerId = 1 },
             new() { Id = 2, Name = "In 2h", EndTime = Now.AddHours(1), SellerId = 1 },
-            new() { Id = 3, Name = "In 3h", EndTime = Now.AddHours(3), SellerId = 1 },
+            new() { Id = 3, Name = "In 3h", EndTime = Now.AddHours(3), SellerId = 1 }
         };
 
         // Fetch active auctions with no sort parameter.
@@ -82,7 +82,7 @@ public class AuctionQueryRulesTests
         Assert.Null(result.Error);
         Assert.Equal([2, 3, 1], result.Auctions!.Select(a => a.Id));
     }
-    
+
     //Test 4: Sorting by priceAsc orders active auctions from lowest to highest price.
     [Fact]
     public void GetActiveAuctions_SortByPriceAsc_OrdersLowestPriceFirst()
@@ -91,7 +91,7 @@ public class AuctionQueryRulesTests
         {
             new() { Id = 1, Name = "Expensive", EndTime = Now.AddHours(2), SellerId = 1 },
             new() { Id = 2, Name = "No bids", EndTime = Now.AddHours(1), SellerId = 1 },
-            new() { Id = 3, Name = "Cheaper", EndTime = Now.AddHours(3), SellerId = 1 },
+            new() { Id = 3, Name = "Cheaper", EndTime = Now.AddHours(3), SellerId = 1 }
         };
 
         //Added bids to expensive and cheaper auctions.
@@ -107,4 +107,26 @@ public class AuctionQueryRulesTests
         // Verify the auctions are ordered from no bids/lowest price to highest.
         Assert.Null(result.Error);
         Assert.Equal([2, 3, 1], result.Auctions!.Select(a => a.Id));
+    }
+
+    //Test 5: Sorting by priceDesc orders active auctions from highest to lowest price.
+    [Fact]
+    public void GetActiveAuctions_SortByPriceDesc_OrdersHighestPriceFirst()
+    {
+        var auctions = new List<Auction>
+        {
+            new() { Id = 1, Name = "Expensive", EndTime = Now.AddHours(3), SellerId = 1 },
+            new() { Id = 2, Name = "No bids", EndTime = Now.AddHours(1), SellerId = 1 },
+            new() { Id = 3, Name = "Cheaper", EndTime = Now.AddHours(2), SellerId = 1 }
+        };
+        var bids = new List<Bid>
+        {
+            new() { Id = 1, AuctionId = 1, Amount = 80000m, BuyerId = 2, Time = Now.AddMinutes(-2) },
+            new() { Id = 2, AuctionId = 3, Amount = 25000m, BuyerId = 3, Time = Now.AddMinutes(-1) }
+        };
+
+        var result = AuctionQueryRules.GetActiveAuctions(auctions, bids, sort: "priceDesc", Now);
+        
+        Assert.Null(result.Error);
+        Assert.Equal([1, 3, 2], result.Auctions!.Select(a => a.Id));
     }
