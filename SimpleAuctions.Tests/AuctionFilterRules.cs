@@ -17,7 +17,7 @@ public class AuctionFilterRulesTests
         new(4, "Saab 9-5", Now.AddHours(-2), 12, "Sedan")
     ];
 
-    //Filtering by category only should return both ongoing and ended matches, ignoring case
+    //Test 1: Filtering by category only should return both ongoing and ended matches, ignoring case
     [Fact]
     public void Filter_ByCategoryOnly_ReturnsMatchingAuctionsCaseInsensitive()
     {
@@ -28,7 +28,7 @@ public class AuctionFilterRulesTests
         Assert.Equal([1, 3], result.Auctions.Select(a => a.Id));
     }
 
-    // Filtering by status "ongoing" should only return auctions that have not ended
+    //Test 2: Filtering by status "ongoing" should only return auctions that have not ended
     [Fact]
     public void Filter_ByStatusOngoing_ReturnsOnlyOngoingAuctions()
     {
@@ -38,5 +38,17 @@ public class AuctionFilterRulesTests
         Assert.NotNull(result.Auctions);
         Assert.Equal([1, 2], result.Auctions.Select(a => a.Id));
         Assert.All(result.Auctions, a => Assert.False(a.Ended));
+    }
+
+    //Test 3: FIltering by status "ended" should only return auctions past EndTime
+    [Fact]
+    public void Filter_ByStatusEnded_ReturnsOnlyEndedAuctions()
+    {
+        var result = AuctionFilterRules.Filter(SampleAuctions(), null, "ended", Now);
+
+        Assert.Null(result.Error);
+        Assert.NotNull(result.Auctions);
+        Assert.Equal([3,4], result.Auctions.Select(a => a.Id));
+        Assert.All(result.Auctions, a => Assert.True(a.Ended));
     }
 }
