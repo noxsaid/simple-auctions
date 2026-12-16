@@ -91,6 +91,8 @@ Samma format används för registrering och inloggning.
 - 200 OK — returnerar en lista med auktioner (en tom lista om användaren inte har lagt några bud).
 - 401 Unauthorized — ingen giltig inloggad session.
 
+
+
 ### Registrering och inloggning
 
 #### Registrering (`POST /api/users`)
