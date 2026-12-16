@@ -44,7 +44,7 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 
 | Tabell | Kolumner |
 | --- | --- |
-| users | id, email (unik), password_hash |
+| users | id, email (unik), password_hash, is_admin (standard 0) |
 | auctions | id, name, end_time, seller_id |
 | bids | id, amount, time, buyer_id, auction_id |
 
@@ -54,7 +54,11 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 - Alla tider lagras i UTC. Skicka `endTime` som ISO 8601 med `Z` eller explicit offset.
 - Säljare och köpare tas från sessionen. Budets tid sätts av servern.
 - Auktionens status härleds från tiden.
-- Det finns inga startpriser, reservationspriser, dolda bud, adminroller, ändrings-/raderingsfunktioner eller alternativa auktionstyper.
+- Adminrollen sätts bara direkt i databasen (`UPDATE users SET is_admin = TRUE WHERE email = '...';`). Det finns ingen endpoint för att bli admin, och `POST /api/users` tar inte emot någon adminflagga.
+- Nya användare är aldrig admin (`is_admin` har standardvärdet `FALSE`).
+- Adminåtgärder, till exempel att avbryta en auktion, kräver `is_admin = TRUE`: ej inloggad → `401`, inloggad men inte admin → `403`.
+- Adminstatus läses från databasen vid varje anrop och sparas inte i sessionen. En borttagen adminroll gäller därför direkt.
+- Det finns inga startpriser, reservationspriser, dolda bud, ändrings-/raderingsfunktioner eller alternativa auktionstyper.
 
 `GET /api/auctions/{id}` visar även `ended`, `currentPrice`, `winnerId` och `bids`. Pris är `null` före första budet och vinnare är `null` före avslut eller om bud saknas. Dessa värden lagras inte separat.
 
