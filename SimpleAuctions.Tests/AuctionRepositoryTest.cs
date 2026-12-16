@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using MySqlConnector;
 using SimpleAuctions.Repositories;
-using SimpleAuctions.Models;
 using Xunit;
 
 namespace SimpleAuctions.Tests;
@@ -56,74 +55,6 @@ public class AuctionRepositoryTests
         Assert.Equal(seller.Id, fetchedCar.SellerId);
     }
 
-<<<<<<< HEAD
-    [Fact]
-public async Task GetAuctionsBidOnByUser_ReturnsOnlyAuctionsBidOnIncludingEnded()
-{
-    var config = new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["ConnectionStrings:AuctionDatabase"] = ConnectionStr
-        })
-        .Build();
-
-    var userRepo = new UserRepository(config);
-    var auctionRepo = new AuctionRepository(config);
-    var bidRepo = new BidRepository(config);
-
-    var unique = Guid.NewGuid().ToString("N");
-    var bidder = await userRepo.Create($"{unique}@test.se", "test-hash");
-    var seller = await userRepo.Create($"{Guid.NewGuid():N}@test.se", "test-hash");
-
-    Auction? endedAuction = null;
-    Auction? unbidAuction = null;
-
-    try
-    {
-        endedAuction = await auctionRepo.Create(
-            $"Ended {unique}", DateTimeOffset.UtcNow.AddDays(-1), seller.Id);
-        unbidAuction = await auctionRepo.Create(
-            $"No bid {unique}", DateTimeOffset.UtcNow.AddDays(1), seller.Id);
-
-        var bid = await bidRepo.Create(endedAuction.Id, 10.00m, bidder.Id);
-        Assert.Null(bid.Error);
-        Assert.NotNull(bid.Bid);
-
-        var results = await auctionRepo.GetAuctionsBidOnByUser(bidder.Id);
-
-        Assert.Contains(results, auction => auction.Id == endedAuction.Id);
-        Assert.DoesNotContain(results, auction => auction.Id == unbidAuction.Id);
-        Assert.Single(results, auction => auction.Id == endedAuction.Id);
-    }
-    finally
-    {
-        await using var connection = new MySqlConnection(ConnectionStr);
-        await connection.OpenAsync();
-
-        if (endedAuction is not null && unbidAuction is not null)
-        {
-            await using var deleteBids = new MySqlCommand(
-                "DELETE FROM bids WHERE auction_id IN (@ended, @unbid);", connection);
-            deleteBids.Parameters.AddWithValue("@ended", endedAuction.Id);
-            deleteBids.Parameters.AddWithValue("@unbid", unbidAuction.Id);
-            await deleteBids.ExecuteNonQueryAsync();
-
-            await using var deleteAuctions = new MySqlCommand(
-                "DELETE FROM auctions WHERE id IN (@ended, @unbid);", connection);
-            deleteAuctions.Parameters.AddWithValue("@ended", endedAuction.Id);
-            deleteAuctions.Parameters.AddWithValue("@unbid", unbidAuction.Id);
-            await deleteAuctions.ExecuteNonQueryAsync();
-        }
-
-        await using var deleteUsers = new MySqlCommand(
-            "DELETE FROM users WHERE id IN (@bidder, @seller);", connection);
-        deleteUsers.Parameters.AddWithValue("@bidder", bidder.Id);
-        deleteUsers.Parameters.AddWithValue("@seller", seller.Id);
-        await deleteUsers.ExecuteNonQueryAsync();
-    }
-}
-}
-=======
     // tests SQL where category returns only cars matching that same category
     [Fact]
     public async Task GetByCategory_ReturnsMatchingCategory()
@@ -173,5 +104,41 @@ public async Task GetAuctionsBidOnByUser_ReturnsOnlyAuctionsBidOnIncludingEnded(
         Assert.Equal(seller1.Id, seller1Cars[0].SellerId);
     }
 
+    // tests that only auctions the user has bid on come back, also when the auction has ended
+    [Fact]
+    public async Task GetAuctionsBidOnByUser_ReturnsOnlyAuctionsBidOnIncludingEnded()
+    {
+        await CleanDatabase();
+        var config = BuildConfig();
+        var userRepo = new UserRepository(config);
+        var auctionRepo = new AuctionRepository(config);
+
+        var bidder = await userRepo.Create("bidder@test.se", "passwordpassword");
+        var seller = await userRepo.Create("seller@test.se", "passwordpassword");
+        var now = DateTimeOffset.UtcNow;
+
+        var endedAuction = await auctionRepo.Create("Ended car", "Already ended", 10000m, "Manual",
+            now.AddDays(-3), now.AddDays(-1), seller.Id);
+        var unbidAuction = await auctionRepo.Create("No bid car", "Nobody bid", 10000m, "Manual",
+            now, now.AddDays(1), seller.Id);
+
+        // BidRules blocks bids on ended auctions, so the old bid is saved directly with SQL
+        await using (var conn = new MySqlConnection(ConnectionStr))
+        {
+            await conn.OpenAsync();
+            await using var insertBid = new MySqlCommand(
+                "INSERT INTO bids (amount, time, buyer_id, auction_id) VALUES (@amount, @time, @buyer, @auction);", conn);
+            insertBid.Parameters.AddWithValue("@amount", 11000m);
+            insertBid.Parameters.AddWithValue("@time", now.AddDays(-2).UtcDateTime);
+            insertBid.Parameters.AddWithValue("@buyer", bidder.Id);
+            insertBid.Parameters.AddWithValue("@auction", endedAuction.Id);
+            await insertBid.ExecuteNonQueryAsync();
+        }
+
+        var results = await auctionRepo.GetAuctionsBidOnByUser(bidder.Id);
+
+        Assert.Single(results);
+        Assert.Equal(endedAuction.Id, results[0].Id);
+        Assert.DoesNotContain(results, auction => auction.Id == unbidAuction.Id);
+    }
 }
->>>>>>> 0b525e849c96ff2fdeb9ca2a7c7b557d867207e5

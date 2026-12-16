@@ -54,27 +54,25 @@ public class AuctionRepository(IConfiguration configuration) : IAuctionRepositor
         return auctions;
     }
     
-    public async Task<List<Auction>> GetAuctionsBidOnByUser(int userId)
+       public async Task<List<Auction>> GetAuctionsBidOnByUser(int userId)
     {
-    await using var connection = new MySqlConnection(connectionString);
-    await connection.OpenAsync();
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new MySqlCommand("""
+            SELECT DISTINCT a.id, a.name, a.description, a.start_price, a.category,
+                   a.start_time, a.end_time, a.seller_id
+            FROM auctions a
+            JOIN bids b ON b.auction_id = a.id
+            WHERE b.buyer_id = @userId
+            ORDER BY a.id;
+            """, connection);
+        command.Parameters.AddWithValue("@userId", userId);
+        await using var reader = await command.ExecuteReaderAsync();
 
-    await using var command = new MySqlCommand("""
-        SELECT DISTINCT a.id, a.name, a.end_time, a.seller_id
-        FROM auctions a
-        JOIN bids b ON b.auction_id = a.id
-        WHERE b.buyer_id = @userId
-        ORDER BY a.id;
-        """, connection);
-
-    command.Parameters.AddWithValue("@userId", userId);
-
-    await using var reader = await command.ExecuteReaderAsync();
-    List<Auction> auctions = [];
-    while (await reader.ReadAsync())
-        auctions.Add(ReadAuction(reader));
-
-    return auctions;
+        List<Auction> auctions = [];
+        while (await reader.ReadAsync())
+            auctions.Add(ReadAuction(reader));
+        return auctions;
     }
 
     public async Task<Auction?> GetById(int id)
