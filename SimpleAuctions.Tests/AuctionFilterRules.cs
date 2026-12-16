@@ -27,4 +27,16 @@ public class AuctionFilterRulesTests
         Assert.NotNull(result.Auctions);
         Assert.Equal([1, 3], result.Auctions.Select(a => a.Id));
     }
+
+    // Filtering by status "ongoing" should only return auctions that have not ended
+    [Fact]
+    public void Filter_ByStatusOngoing_ReturnsOnlyOngoingAuctions()
+    {
+        var result = AuctionFilterRules.Filter(SampleAuctions(), null, "ongoing", Now);
+
+        Assert.Null(result.Error);
+        Assert.NotNull(result.Auctions);
+        Assert.Equal([1, 2], result.Auctions.Select(a => a.Id));
+        Assert.All(result.Auctions, a => Assert.False(a.Ended));
+    }
 }
