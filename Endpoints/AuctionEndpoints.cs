@@ -19,30 +19,31 @@ public static class AuctionEndpoints
 
             return Results.Ok(result.Auctions);
         });
-        
+
         //Lists active auctions with optional sorting
         group.MapGet("/active", async (string? sort, AuctionRepository auctions, BidRepository bids) =>
         {
             var now = DateTimeOffset.UtcNow;
             var allAuctions = await auctions.GetAll();
             var allBids = new List<Bid>();
-            
-            foreach (var auction in allAuctions){
+
+            foreach (var auction in allAuctions)
+            {
                 if (auction.EndTime > now)
                 {
                     var auctionBids = await bids.GetByAuction(auction.Id);
                     allBids.AddRange(auctionBids);
                 }
-        }
-        
-        var result = AuctionQueryRules.GetActiveAuctions(allAuctions, allBids, sort, now);
-        if (result.Error is not null)
-            return Results.BadRequest(new { message = result.Error });
+            }
 
-        return Results.Ok(result.Auctions);
+            var result = AuctionQueryRules.GetActiveAuctions(allAuctions, allBids, sort, now);
+            if (result.Error is not null)
+                return Results.BadRequest(new { message = result.Error });
+
+            return Results.Ok(result.Auctions);
         });
-        
-        
+
+
         group.MapGet("/{id:int}", async (int id, AuctionRepository auctions, BidRepository bids) =>
         {
             var auction = await auctions.GetById(id);
@@ -54,13 +55,13 @@ public static class AuctionEndpoints
             {
                 auction.Id,
                 auction.Name,
-auction.EndTime,
-auction.SellerId,
-evaluation.Ended, // True when EndTime has been reached
-evaluation.Status, // Ongoing/Ended
-evaluation.CurrentPrice, // highest bid/null
-evaluation.WinnerId, // Winning buyer ID once ended. 
-evaluation.Bids
+                auction.EndTime,
+                auction.SellerId,
+                evaluation.Ended, // True when EndTime has been reached
+                evaluation.Status, // Ongoing/Ended
+                evaluation.CurrentPrice, // highest bid/null
+                evaluation.WinnerId, // Winning buyer ID once ended. 
+                evaluation.Bids
             });
         });
         group.MapPost("", async (CreateAuctionDto data, HttpContext context, AuctionRepository repository) =>
