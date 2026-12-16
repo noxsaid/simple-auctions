@@ -10,7 +10,15 @@ public static class AuctionEndpoints
     public static void MapAuctionEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auctions");
-        group.MapGet("", async (AuctionRepository repository) => Results.Ok(await repository.GetAll()));
+        group.MapGet("", async (string? category, string? status, AuctionRepository repository) =>
+        {
+            var allAuctions = await repository.GetAll();
+            var result = AuctionFilterRules.Filter(allAuctions, category, status, DateTimeOffset.UtcNow);
+            if (result.Error is not null)
+                return Results.BadRequest(new { message = result.Error });
+
+            return Results.Ok(result.Auctions);
+        });
         
         //Lists active auctions with optional sorting
         group.MapGet("/active", async (string? sort, AuctionRepository auctions, BidRepository bids) =>
@@ -60,9 +68,10 @@ evaluation.Bids
             int? sellerId = context.Session.GetInt32("UserId");
             if (sellerId is null) return Results.Unauthorized();
             if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200
-                || data.EndTime <= DateTimeOffset.UtcNow || data.EndTime.Year < 1000)
+                || data.EndTime <= DateTimeOffset.UtcNow || data.EndTime.Year < 1000
+                || (data.Category is not null && data.Category.Trim().Length > 100))
                 return Results.BadRequest(new { message = "Name (1–200 characters) and a future endTime are required." });
-            var auction = await repository.Create(data.Name.Trim(), data.EndTime, sellerId.Value);
+            var auction = await repository.Create(data.Name.Trim(), data.EndTime, sellerId.Value, data.Category ?? "General");
             return Results.Created($"/api/auctions/{auction.Id}", auction);
         });
     }
