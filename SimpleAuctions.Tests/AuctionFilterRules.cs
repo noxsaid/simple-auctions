@@ -75,4 +75,14 @@ public class AuctionFilterRulesTests
         Assert.NotNull(result.Auctions);
         Assert.Empty(result.Auctions);
     }
+
+    //Test 6: Unknown status value should return validation error instead of results.
+    [Fact]
+    public void Filter_WithInvalidStatus_ReturnsError()
+    {
+        var result = AuctionFilterRules.Filter(SampleAuctions(), null, "invalid", Now);
+
+        Assert.NotNull(result.Error);
+        Assert.Null(result.Auctions);
+    }
 }
