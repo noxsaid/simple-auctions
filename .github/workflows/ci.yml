@@ -210,6 +210,12 @@ jobs:
           newman run postman/simple-auctions.postman_collection.json
           --reporters cli,json
           --reporter-json-export "${{ runner.temp }}/newman.json"
+          
+      - name: Run Postman collection (auctions)
+        run: newman run postman/auctions.postman_collection.json
+
+      - name: Run Postman collection (bids)
+        run: newman run postman/bids.postman_collection.json
 
       - name: Show API log if something failed
         if: failure()
