@@ -48,7 +48,20 @@ public class AuctionFilterRulesTests
 
         Assert.Null(result.Error);
         Assert.NotNull(result.Auctions);
-        Assert.Equal([3,4], result.Auctions.Select(a => a.Id));
+        Assert.Equal([3, 4], result.Auctions.Select(a => a.Id));
         Assert.All(result.Auctions, a => Assert.True(a.Ended));
+    }
+
+    //Test 4: Combining category and status should only return auctions matching both criteria
+    [Fact]
+    public void Filter_ByCategoryAndStatus_ReturnsOnlyAuctionsMatchingBoth()
+    {
+        var result = AuctionFilterRules.Filter(SampleAuctions(), "SUV", "ongoing", Now);
+
+        Assert.Null(result.Error);
+        Assert.NotNull(result.Auctions);
+        var single = Assert.Single(result.Auctions);
+        Assert.Equal(1, single.Id);
+        Assert.Equal("ongoing", single.Status);
     }
 }
