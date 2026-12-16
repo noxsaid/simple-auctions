@@ -94,7 +94,6 @@ public class AuctionRepository(IConfiguration configuration) : IAuctionRepositor
         DateTimeOffset endTime,
         int sellerId)
     {
-        string cleanCategory = string.IsNullOrWhiteSpace(category) ? "General" : category.Trim();
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand("""
@@ -108,7 +107,6 @@ public class AuctionRepository(IConfiguration configuration) : IAuctionRepositor
         command.Parameters.AddWithValue("@start", startTime.UtcDateTime);
         command.Parameters.AddWithValue("@end", endTime.UtcDateTime);
         command.Parameters.AddWithValue("@seller", sellerId);
-        command.Parameters.AddWithValue("@category", cleanCategory);
         await command.ExecuteNonQueryAsync();
 
         return new Auction(
