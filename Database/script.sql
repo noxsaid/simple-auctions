@@ -5,12 +5,17 @@ USE simple_auctions;
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     email VARCHAR(254) NOT NULL UNIQUE,
-    password_hash VARCHAR(512) NOT NULL
+    password_hash VARCHAR(512) NOT NULL,
+    is_admin BOOLEAN NOT NULL DEFAULT FALSE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS auctions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(200) NOT NULL,
+    description TEXT NOT NULL,
+    start_price DECIMAL(12,2) NOT NULL,
+    category VARCHAR(20) NOT NULL,
+    start_time DATETIME(6) NOT NULL COMMENT 'UTC',
     end_time DATETIME(6) NOT NULL COMMENT 'UTC',
     seller_id INT NOT NULL,
     FOREIGN KEY (seller_id) REFERENCES users(id)
