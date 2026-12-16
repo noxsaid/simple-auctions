@@ -7,33 +7,41 @@ namespace SimpleAuctions.Tests;
 
 [Collection("Database")]
 [Trait("Category", "Integration")]
-public class AuctionIntegrationTests
+public class AuctionIntegrationRepositoryTests
 {
     private readonly IConfiguration testConfig;
     private readonly string testConnectionString;
 
-    public AuctionIntegrationTests()
+    public AuctionIntegrationRepositoryTests()
     {
-        // Read connection string from User Secrets - no password committed to git
-        var baseConfig = new ConfigurationBuilder()
-        .AddUserSecrets(typeof(AuctionRepository).Assembly, optional: true)
-        .AddEnvironmentVariables()
-        .Build();
-
-        var baseConnection = baseConfig.GetConnectionString("AuctionDatabase")
-        ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase in User Secrets.");
-
-        // Always override database name to use separate test database.
-        var builder = new MySqlConnectionStringBuilder(baseConnection)
+        var ciConnection = Environment.GetEnvironmentVariable("TEST_DB_CONNECTION");
+        if (!string.IsNullOrWhiteSpace(ciConnection))
         {
-            Database = "simple_auctions_test"
-        };
+            testConnectionString = ciConnection;
+        }
+        else
+        {
+            // Read connection string from User Secrets - no password committed to git
+            var baseConfig = new ConfigurationBuilder()
+            .AddUserSecrets(typeof(AuctionRepository).Assembly, optional: true)
+            .AddEnvironmentVariables()
+            .Build();
 
-        //make sure tests never run against main database
-        if (!builder.Database.EndsWith("_test", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Integration tests must run against a _test database.");
+            var baseConnection = baseConfig.GetConnectionString("AuctionDatabase")
+            ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase in User Secrets.");
 
-        testConnectionString = builder.ConnectionString;
+            // Always override database name to use separate test database.
+            var builder = new MySqlConnectionStringBuilder(baseConnection)
+            {
+                Database = "simple_auctions_test"
+            };
+
+            //make sure tests never run against main database
+            if (!builder.Database.EndsWith("_test", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Integration tests must run against a _test database.");
+
+            testConnectionString = builder.ConnectionString;
+        }
 
         // Build IConfiguration instance that repositories can use in tests
         testConfig = new ConfigurationBuilder()
@@ -72,7 +80,7 @@ public class AuctionIntegrationTests
         var buyer2 = await users.Create("buyer2@test.se", "hash3");
 
         // Create an auction ending in an hour from now and place two bids.
-        var createdAuction = await auctions.Create("Volvo XC60", DateTimeOffset.UtcNow.AddHours(1), seller.Id);
+        var createdAuction = await auctions.Create("Volvo XC60", "Test description", 10000m, "Automatic", DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), seller.Id);
         var firstBid = await bids.Create(createdAuction.Id, 50000m, buyer1.Id);
         var secondBid = await bids.Create(createdAuction.Id, 62000m, buyer2.Id);
         Assert.Null(firstBid.Error);
@@ -104,7 +112,7 @@ public class AuctionIntegrationTests
         var buyer1 = await users.Create("buyer1@test.se", "hash2");
         var buyer2 = await users.Create("buyer2@test.se", "hash3");
 
-        var createdAuction = await auctions.Create("BMW X5", DateTimeOffset.UtcNow.AddHours(1), seller.Id);
+        var createdAuction = await auctions.Create("BMW X5", "Test description", 10000m, "Automatic", DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), seller.Id);
         var firstBid = await bids.Create(createdAuction.Id, 70000m, buyer2.Id);
         var secondBid = await bids.Create(createdAuction.Id, 85000m, buyer1.Id);
         Assert.Null(firstBid.Error);
@@ -136,7 +144,7 @@ public class AuctionIntegrationTests
 
         // creates seller and auction without placing any bets.
         var seller = await users.Create("seller@test.se", "hash1");
-        var createdAuction = await auctions.Create("Audi A4", DateTimeOffset.UtcNow.AddHours(1), seller.Id);
+        var createdAuction = await auctions.Create("Audi A4", "Test description", 10000m, "Manual", DateTimeOffset.UtcNow.AddHours(-1), DateTimeOffset.UtcNow.AddHours(1), seller.Id);
 
         // Loads auction and empty bid list from Mysql and evaluates 1 minute after EndTime
         var loadedAuction = await auctions.GetById(createdAuction.Id);
