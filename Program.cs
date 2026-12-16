@@ -27,6 +27,7 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseSession();
 app.MapGet("/", () => Results.Ok(new { message = "Simple Auctions API" }));
+app.MapGet("/health", () => Results.Ok());
 app.MapUserEndpoints();
 app.MapAuthEndpoints();
 app.MapAuctionEndpoints();

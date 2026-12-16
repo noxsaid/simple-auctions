@@ -44,7 +44,7 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 
 | Tabell | Kolumner |
 | --- | --- |
-| users | id, email (unik), password_hash |
+| users | id, email (unik), password_hash, is_admin (standard 0) |
 | auctions | id, name, description, start_price, category, start_time, end_time, seller_id |
 | bids | id, amount, time, buyer_id, auction_id |
 
@@ -54,6 +54,11 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 - Alla tider lagras i UTC. Skicka `startTime` och `endTime` som ISO 8601 med `Z` eller explicit offset.
 - Säljare och köpare tas från sessionen. Budets tid sätts av servern.
 - Auktionens status härleds dynamiskt från aktuell tid och budhistorik.
+- Adminrollen sätts bara direkt i databasen (`UPDATE users SET is_admin = TRUE WHERE email = '...';`). Det finns ingen endpoint för att bli admin, och `POST /api/users` tar inte emot någon adminflagga.
+- Nya användare är aldrig admin (`is_admin` har standardvärdet `FALSE`).
+- Adminåtgärder, till exempel att avbryta en auktion, kräver `is_admin = TRUE`: ej inloggad → `401`, inloggad men inte admin → `403`.
+- Adminstatus läses från databasen vid varje anrop och sparas inte i sessionen. En borttagen adminroll gäller därför direkt.
+- Det finns inga reservationspriser, dolda bud, ändrings-/raderingsfunktioner eller alternativa auktionstyper.
 
 `GET /api/auctions/{id}` visar även `ended`, `currentPrice`, `winnerId` och `bids`. Pris är `null` före första budet och vinnare är `null` före avslut eller om bud saknas. Dessa värden lagras inte separat.
 
@@ -91,6 +96,14 @@ Samma format används för registrering och inloggning.
   "endTime": "2026-12-22T12:00:00Z"
 }
 ```
+
+### Auctions I have bid on
+
+`GET /api/users/me/bids` Kräver en aktiv inloggad session. Returnerar de auktioner som den inloggade användaren har lagt minst ett bud på, även avslutade auktioner. Användarens ID hämtas från sessionen, så klienter kan inte begära en annan användares lista.
+- 200 OK — returnerar en lista med auktioner (en tom lista om användaren inte har lagt några bud).
+- 401 Unauthorized — ingen giltig inloggad session.
+
+
 
 ### Registrering och inloggning
 

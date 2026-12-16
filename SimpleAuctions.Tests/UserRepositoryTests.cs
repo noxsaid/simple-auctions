@@ -97,4 +97,52 @@ public class UserRepositoryTests
         Assert.Equal(StatusCodes.Status201Created, firstStatus.StatusCode);
         Assert.Equal(StatusCodes.Status409Conflict, secondStatus.StatusCode);
     }
+
+    [Fact]
+    public async Task Create_NewUser_IsNotAdmin()
+    {
+        // Arrange
+        var config = BuildConfig();
+        var repo = new UserRepository(config);
+        var email = $"nonadmin-{Guid.NewGuid()}@email.com";
+        var passwordHash = "hashed-password-value";
+
+        // Act
+        var created = await repo.Create(email, passwordHash);
+        var fetched = await repo.GetByEmail(email);
+
+        // Assert
+        Assert.NotNull(created);
+        Assert.False(created.IsAdmin);
+        Assert.NotNull(fetched);
+        Assert.False(fetched.IsAdmin);
+    }
+
+    [Fact]
+    public async Task GetByEmailAndGetById_AdminUser_ReturnsIsAdminTrue()
+    {
+        // Arrange
+        var config = BuildConfig();
+        var connStr = config.GetConnectionString("AuctionDatabase")!;
+        var repo = new UserRepository(config);
+        var email = $"admin-{Guid.NewGuid()}@email.se";
+        var passwordHash = "hashed-password-value";
+        var created = await repo.Create(email, passwordHash);
+        await using var connection = new MySqlConnection(connStr);
+        await connection.OpenAsync();
+        await using var command = new MySqlCommand(
+            "UPDATE users SET is_admin = TRUE WHERE id = @id;", connection);
+        command.Parameters.AddWithValue("@id", created.Id);
+        await command.ExecuteNonQueryAsync();
+
+        // Act
+        var byEmail = await repo.GetByEmail(email);
+        var byId = await repo.GetById(created.Id);
+
+        // Assert
+        Assert.NotNull(byEmail);
+        Assert.NotNull(byId);
+        Assert.True(byEmail.IsAdmin);
+        Assert.True(byId.IsAdmin);
+    }
 }
