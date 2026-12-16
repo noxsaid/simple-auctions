@@ -1,13 +1,4 @@
-# Users are non-admin by default. Only an admin can cancel. Cancellation keeps the auction and bids for history, marks it cancelled, and gives it no winner.”
-
-
-
-Admin is logged in and tries to cancel an auction → allowed; auction is marked cancelled.
-Normal user is logged in and tries to cancel → denied; auction stays unchanged.
-Nobody is logged in and tries to cancel → denied; auction stays unchanged.
-
- 
- # Exploratory Test Notes: Admin Cancels an Auction
+# Exploratory Test Notes: Admin Cancels an Auction
 
 ## Proposed rules
 
@@ -15,10 +6,23 @@ Nobody is logged in and tries to cancel → denied; auction stays unchanged.
 - Users are non-admin by default; admin status is assigned through a trusted setup process.
 - Cancellation marks the auction as cancelled. It does not delete the auction or its bids.
 - Cancelled auctions remain available in auction details/history.
-- Cancelled auctions are excluded from active-auction results.
+- Cancelled auctions stay in the auction list and show `isCancelled: true`.
 - A cancelled auction has no winner.
 - A normal user or logged-out user cannot cancel an auction.
-- Cancelling an already-ended auction or cancelling the same auction twice is rejected.
+- Bids on a cancelled auction are rejected with `400 Bad Request`.
+- Cancelling an already-ended auction or cancelling the same auction twice is rejected with `409 Conflict`.
+
+## Endpoint and response order
+
+Cancellation uses `POST /api/auctions/{id}/cancel`. Check conditions in this order:
+
+1. No login session → `401 Unauthorized`.
+2. Logged in but not an admin → `403 Forbidden`.
+3. Auction does not exist → `404 Not Found`.
+4. Auction has ended or is already cancelled → `409 Conflict`.
+5. Otherwise, mark it cancelled and return `200 OK`.
+
+`GET /api/auctions/{id}` must return `winnerId: null` whenever the auction is cancelled, including when its end time has passed.
 
 **Status:** Proposed; confirm with the group before implementation.
 
@@ -30,18 +34,100 @@ Nobody is logged in and tries to cancel → denied; auction stays unchanged.
 - One ended auction.
 - Keep the auction IDs and user IDs in the test record.
 
-## Exploratory cases
+# Exploratory Test Notes: Admin Cancels an Auction
 
-| Case | Setup and request | Expected result | Actual result |
-|---|---|---|---|
-| Admin cancels ongoing auction | Log in as admin; send the planned cancel request for the ongoing auction | Success response; auction is marked cancelled; auction and bids remain in history; no winner | Not tested |
-| Normal user tries to cancel | Log in as normal user; send the same request | `403 Forbidden`; auction and bids are unchanged | Not tested |
-| Logged-out user tries to cancel | Clear the session cookie; send the request | `401 Unauthorized`; auction and bids are unchanged | Not tested |
-| Auction does not exist | Send cancel request with an unknown auction ID while logged in as admin | `404 Not Found` | Not tested |
-| Auction already ended | Admin tries to cancel an ended auction | Conflict response; auction remains ended | Not tested |
-| Auction already cancelled | Admin repeats cancellation | Conflict response; auction remains cancelled | Not tested |
+## Proposed rules
 
-## Observations
+- Only a logged-in user with `IsAdmin = true` may cancel an auction.
+- Users are non-admin by default; admin status is assigned through a trusted setup process.
+- Cancellation marks the auction as cancelled. It does not delete the auction or its bids.
+- Cancelled auctions remain available in auction details/history.
+- Cancelled auctions stay in the auction list and show `isCancelled: true`.
+- A cancelled auction has no winner.
+- A normal user or logged-out user cannot cancel an auction.
+- Bids on a cancelled auction are rejected with `400 Bad Request`.
+- Cancelling an already-ended auction or cancelling the same auction twice is rejected with `409 Conflict`.
 
-- Cancellation cannot be tested through the API yet because the admin cancel endpoint is not implemented.
-- Current schema has an `is_admin` user field, but the auction schema still needs a cancellation status field.
+## Endpoint and response order
+
+Cancellation uses `POST /api/auctions/{id}/cancel`. Check conditions in this order:
+
+1. No login session → `401 Unauthorized`.
+2. Logged in but not an admin → `403 Forbidden`.
+3. Auction does not exist → `404 Not Found`.
+4. Auction has ended or is already cancelled → `409 Conflict`.
+5. Otherwise, mark it cancelled and return `200 OK`.
+
+`GET /api/auctions/{id}` must return `winnerId: null` whenever the auction is cancelled, including when its end time has passed.
+
+**Status:** Proposed; confirm with the group before implementation.
+
+## Test data
+
+- One admin user.
+- One normal user.
+- One ongoing auction with at least one bid.
+- One ended auction.
+- Keep the auction IDs and user IDs in the test record.
+
+Exploratory Test Notes: Admin Cancels an Auction
+
+Proposed rules
+- Only a logged-in user with IsAdmin = true may cancel an auction.
+- Users are non-admin by default; admin status is assigned through a trusted setup process.
+- Cancellation marks the auction as cancelled. It does not delete the auction or its bids.
+- Cancelled auctions remain available in auction details and history.
+- Cancelled auctions stay in the auction list and show isCancelled: true.
+- A cancelled auction has no winner.
+- Bids on a cancelled auction are rejected with 400 Bad Request.
+- Cancelling an ended auction or cancelling the same auction twice is rejected with 409 Conflict.
+Endpoint and response order
+
+Cancellation uses POST /api/auctions/{id}/cancel. Check conditions in this order:
+1. No login session → 401 Unauthorized.
+2. Logged in but not an admin → 403 Forbidden.
+3. Auction does not exist → 404 Not Found.
+4. Auction has ended or is already cancelled → 409 Conflict.
+5. Otherwise, mark it cancelled and return 200 OK.
+GET /api/auctions/{id} must return winnerId: null whenever the auction is cancelled, including when its end time has passed.
+
+Test data
+- One admin user.
+- One normal user.
+- One ongoing auction with at least one bid.
+- One ended auction.
+- Record the auction IDs and user IDs used.
+Exploratory cases
+1. Admin cancels an ongoing auction
+   Setup: Log in as admin and send the cancel request.
+   Expected: 200 OK; auction is marked cancelled; auction and bids remain in history; no winner.
+2. Normal user tries to cancel
+   Setup: Log in as a normal user and send the cancel request.
+   Expected: 403 Forbidden; auction and bids are unchanged.
+3. Logged-out user tries to cancel
+   Setup: Clear the session cookie and send the cancel request.
+   Expected: 401 Unauthorized; auction and bids are unchanged.
+4. Auction does not exist
+   Setup: As admin, send a cancel request with an unknown auction ID.
+   Expected: 404 Not Found.
+5. Auction has already ended
+   Setup: As admin, try to cancel an ended auction.
+   Expected: 409 Conflict; auction remains ended.
+6. Auction is already cancelled
+   Setup: As admin, repeat the cancellation request.
+   Expected: 409 Conflict; auction remains cancelled.
+7. Bid on a cancelled auction
+   Setup: Try to place a bid on an auction marked cancelled.
+   Expected: 400 Bad Request; no bid is saved.
+8. Cancelled auction remains listed
+   Setup: List auctions after cancellation.
+   Expected: Auction remains in the list and shows isCancelled: true.
+9. Cancelled auction has no winner
+   Setup: Get the cancelled auction details, including after its end time.
+   Expected: winnerId is null.
+Status: Proposed; confirm the rules and response codes with the group before implementation.
+
+Current observations
+- The cancel endpoint is not implemented yet.
+- The users table/model has an is_admin property.
+- The auctions schema still needs a cancellation status field.
