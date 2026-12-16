@@ -33,5 +33,20 @@ DateTimeOffset now)
         }
 
         string? trimmedCategory = string.IsNullOrWhiteSpace(category) ? null : category.Trim();
+
+        //Project auctions with calculated status, apply category/status filters
+        var filtered = auctions
+        .Select(a =>
+        {
+            bool ended = a.EndTime <= now;
+            return new FilteredAuction(a.Id, a.Name, a.EndTime, a.SellerId, a.Category, ended, ended ? "ended" : "ongoing");
+        })
+        .Where(a => trimmedCategory is null ||
+        string.Equals(a.Category, trimmedCategory, StringComparison.OrdinalIgnoreCase))
+        .Where(a => normalizedStatus is null || a.Status == normalizedStatus)
+        .OrderBy(a => a.Id)
+        .ToList();
+
+        return new AuctionFilterResult(null, filtered);
     }
 }
