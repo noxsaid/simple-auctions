@@ -11,10 +11,10 @@ public class AuctionFilterRulesTests
     // Sampleauctions across two categories (SUV, Sedan) and both statuses (ongoig, ended).
     private static List<Auction> SampleAuctions() =>
     [
-        new(1, "Volvo XC60", Now.AddDays(2), 10, "SUV"),
-        new(2, "BMW M3", Now.AddDays(3), 10, "Sedan"),
-        new(3, "Audi Q7", Now.AddDays(-1), 11, "SUV"),
-        new(4, "Saab 9-5", Now.AddHours(-2), 12, "Sedan")
+        new(1, "Volvo XC60", "Test description", 10000m, "SUV", Now.AddDays(-2), Now.AddDays(2), 10),
+        new(2, "BMW M3", "Test description", 10000m, "Sedan", Now.AddDays(-2), Now.AddDays(3), 10),
+        new(3, "Audi Q7", "Test description", 10000m, "SUV", Now.AddDays(-3), Now.AddDays(-1), 11),
+        new(4, "Saab 9-5", "Test description", 10000m, "Sedan", Now.AddDays(-3), Now.AddHours(-2), 12)
     ];
 
     //Test 1: Filtering by category only should return both ongoing and ended matches, ignoring case
