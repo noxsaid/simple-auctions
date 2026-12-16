@@ -3,7 +3,6 @@ using SimpleAuctions.Models;
 using SimpleAuctions.Repositories;
 using SimpleAuctions.Rules;
 
-using SimpleAuctions.Models;
 namespace SimpleAuctions.Endpoints;
 
 public static class AuctionEndpoints
@@ -11,7 +10,7 @@ public static class AuctionEndpoints
     public static void MapAuctionEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auctions");
-        group.MapGet("", async (string? category, string? status, AuctionRepository repository) =>
+        group.MapGet("", async (string? category, string? status, IAuctionRepository repository) =>
         {
             var allAuctions = await repository.GetAll();
             var result = AuctionFilterRules.Filter(allAuctions, category, status, DateTimeOffset.UtcNow);
@@ -22,7 +21,7 @@ public static class AuctionEndpoints
         });
 
         //Lists active auctions with optional sorting
-        group.MapGet("/active", async (string? sort, AuctionRepository auctions, BidRepository bids) =>
+        group.MapGet("/active", async (string? sort, IAuctionRepository auctions, BidRepository bids) =>
         {
             var now = DateTimeOffset.UtcNow;
             var allAuctions = await auctions.GetAll();
@@ -44,9 +43,6 @@ public static class AuctionEndpoints
             return Results.Ok(result.Auctions);
         });
 
-
-        group.MapGet("/{id:int}", async (int id, AuctionRepository auctions, BidRepository bids) =>
-        group.MapGet("", GetAllAuctions);
         // Session read stays in the lambda so GetMyAuctions can be called without mocking HttpContext.
         group.MapGet("/myauction", async (HttpContext context, IAuctionRepository auctions, BidRepository bids) =>
         await GetMyAuctions(context.Session.GetInt32("UserId"), auctions, bids));
@@ -61,6 +57,10 @@ public static class AuctionEndpoints
             {
                 auction.Id,
                 auction.Name,
+                auction.Description,
+                auction.StartPrice,
+                auction.Category,
+                auction.StartTime,
                 auction.EndTime,
                 auction.SellerId,
                 evaluation.Ended, // True when EndTime has been reached
@@ -68,29 +68,6 @@ public static class AuctionEndpoints
                 evaluation.CurrentPrice, // highest bid/null
                 evaluation.WinnerId, // Winning buyer ID once ended. 
                 evaluation.Bids
-            });
-        });
-        group.MapPost("", async (CreateAuctionDto data, HttpContext context, AuctionRepository repository) =>
-        {
-            int? sellerId = context.Session.GetInt32("UserId");
-            if (sellerId is null) return Results.Unauthorized();
-            if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200
-                || data.EndTime <= DateTimeOffset.UtcNow || data.EndTime.Year < 1000
-                || (data.Category is not null && data.Category.Trim().Length > 100))
-                return Results.BadRequest(new { message = "Name (1–200 characters) and a future endTime are required." });
-            var auction = await repository.Create(data.Name.Trim(), data.EndTime, sellerId.Value, data.Category ?? "General");
-            return Results.Created($"/api/auctions/{auction.Id}", auction);
-        });
-                auction.Description,
-                auction.StartPrice,
-                auction.Category,
-                auction.StartTime,
-                auction.EndTime,
-                auction.SellerId,
-                ended,
-                currentPrice = highest?.Amount,
-                winnerId = ended ? highest?.BuyerId : null,
-                bids = history
             });
         });
 
