@@ -6,7 +6,7 @@ public interface IAuctionRepository
 {
     // a list of all auctions
     Task<List<Auction>> GetAll();
-    // finds one auction by its id
+    Task<List<Auction>> GetAuctionsBidOnByUser(int userId);
     Task<Auction?> GetById(int id);
     //saves a new auction and returns it with its new id
     Task<Auction> Create(string name,

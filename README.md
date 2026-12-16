@@ -89,6 +89,14 @@ Samma format används för registrering och inloggning.
 { "name": "En gammal synt", "endTime": "2030-01-01T12:00:00Z" }
 ```
 
+### Auctions I have bid on
+
+`GET /api/users/me/bids` Kräver en aktiv inloggad session. Returnerar de auktioner som den inloggade användaren har lagt minst ett bud på, även avslutade auktioner. Användarens ID hämtas från sessionen, så klienter kan inte begära en annan användares lista.
+- 200 OK — returnerar en lista med auktioner (en tom lista om användaren inte har lagt några bud).
+- 401 Unauthorized — ingen giltig inloggad session.
+
+
+
 ### Registrering och inloggning
 
 #### Registrering (`POST /api/users`)
