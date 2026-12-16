@@ -115,6 +115,16 @@ dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~UserEndpointsTests
 ```
 * **Postman / Newman:** Importera Postman-collectionen och kör testerna i Postman, eller kör via CLI med Newman mot ett startat API och databas (med testanvändare/`{{registerEmail}}`, utan personliga konton)
 
+## Budgivning (`/api/auctions/{id}/bids`)
+
+För att hämta alla bud som har lagts på en auktion används `GET /api/auctions/{id}/bids`. Endpointen kontrollerar först om auktionen finns i databasen och returnerar `404 Not Found` om den saknas. Om auktionen finns svarar API med `200 OK` och en lista över alla bud sorterade med det högsta budet först eller en tom lista om inga bud har lagts än.
+
+Nya bud läggs via `POST /api/auctions/{id}/bids` genom att skicka beloppet i JSON-format till exempel `{ "amount": 11000 }`. Köparen måste vara inloggad via sessionen för att kunna buda annars returneras `401 Unauthorized`. Precis som vid hämtning returneras `404 Not Found` om auktionen inte existerar.
+
+Innan ett bud sparas kontrolleras alla vilkor i `BidRules.Validate`. Auktionen måste ha startat och får inte ha avslutats och en säljare får inte lägga bud på sin egen auktion. Själva bud måste vara större än noll och ha högst två decimaler. Det första budet på en auktion måste vara minst lika högt som startpriset medan alla efter följande bud måste vara högre än det nuvarande högsta budet. Om någon av dessa regler bryts returneras `400 Bad Request` med ett förklarande felmeddelande. När alla regler är uppfyllda sparas budet i databasen och API:et svarar med `201 Created` samt det skapade budobjektet.
+
+Logiken för budgivningen testas både med enhetstester (Xunit) och integrationstester. Enhetstesterna verifierar budreglerna och endpoint svaren utan databas och körs med `dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~BidRules|FullyQualifiedName~BidEndpoints"`. Integrationstesterna i `BidRepositoryTests` testar hela flödet mot MySQL-testdatabasen och körs med `dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~BidRepositoryTests"`. Det finns ocskå Postman-collectionen `postman/bids.postman_collection.json` som kan importeras i Postman eller köras när API:et och databasen är igång.
+
 ## Avgränsning
 
 Sessionsinloggningen följer kursens pedagogiska exempel med `HttpContext.Session`. Lösenord hashats med ASP.NET Cores `PasswordHasher`, och hash returneras aldrig till klienten. Sessioner finns i processens minne, försvinner vid omstart och delas inte mellan instanser. Produktionsläge kräver HTTPS för cookien. Produktionsautentisering, sessionsrotation, CSRF-skydd och inloggningsbegränsning behöver behandlas före verklig användning. 
