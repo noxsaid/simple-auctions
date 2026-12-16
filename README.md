@@ -170,6 +170,33 @@ Innan ett bud sparas kontrolleras alla vilkor i `BidRules.Validate`. Auktionen m
 
 Logiken för budgivningen testas både med enhetstester (Xunit) och integrationstester. Enhetstesterna verifierar budreglerna och endpoint svaren utan databas och körs med `dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~BidRules|FullyQualifiedName~BidEndpoints"`. Integrationstesterna i `BidRepositoryTests` testar hela flödet mot MySQL-testdatabasen och körs med `dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~BidRepositoryTests"`. Det finns ocskå Postman-collectionen `postman/bids.postman_collection.json` som kan importeras i Postman eller köras när API:et och databasen är igång.
 
+## Aktiva auktioner, auktionsresultat och filtrering (Kort 13, 14 och 15)
+
+#### Auktionsresultat och detaljer (`GET /api/auctions/{id}`)
+- Publik endpoint (ingen inloggning krävs).
+- Returnerar auktionens uppgifter samt beräknad status (`Ended`, `Status` som `Ongoing` eller `Ended`), `CurrentPrice` (högsta bud eller `null`), `WinnerId` (vinnande köpare när auktionen är avslutad, annars `null`) och budhistorik (`Bids`).
+- Returnerar `404 Not Found` om auktionen inte finns.
+
+#### Filtrera auktioner (`GET /api/auctions`)
+- Stödjer valfri filtrering via `?category=...` (skiftlägesokänsligt, standard `"General"`) och/eller `?status=ongoing` eller `?status=ended`.
+- Returnerar `200 OK` med matchande auktioner (eller en tom lista `[]` om inget matchar).
+- Ogiltigt värde på `status` ger `400 Bad Request`.
+
+#### Lista aktiva auktioner med sortering (`GET /api/auctions/active`)
+- Publik endpoint som returnerar pågående auktioner (`endTime > now`).
+- Stödjer valfri sortering med `?sort=endTime` (närmast sluttid först) eller `?sort=price` (högsta aktuella bud först).
+- Ogiltigt värde på `sort` ger `400 Bad Request`.
+
+#### Köra tester (Kort 13, 14 och 15)
+- **Enhetstester:**
+```bash
+dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~AuctionResultRulesTests|FullyQualifiedName~AuctionFilterRulesTests|FullyQualifiedName~AuctionQueryRulesTests"
+```
+- **Postman / Newman:** Importera filerna från `postman/` och kör dem i Postman (eller via Newman mot ett startat API och databas):
+  - `postman/card13-list-active-auctions.postman_collection.json` – testar listning av aktiva auktioner, sortering (`endTime`/`price`) och `400` vid ogiltig sortering.
+  - `postman/card14-filter-auctions.postman_collection.json` – testar filtrering på `category`, `status`, kombinationer, tom lista och `400` vid ogiltig status.
+  - `postman/card15-view-auction.postman_collection.json` – testar auktionsdetaljer, budhistorik, avslutad auktion och `404`.
+
 ## Avgränsning
 
 Sessionsinloggningen följer kursens pedagogiska exempel med `HttpContext.Session`. Lösenord hashats med ASP.NET Cores `PasswordHasher`, och hash returneras aldrig till klienten. Sessioner finns i processens minne, försvinner vid omstart och delas inte mellan instanser. Produktionsläge kräver HTTPS för cookien. Produktionsautentisering, sessionsrotation, CSRF-skydd och inloggningsbegränsning behöver behandlas före verklig användning. 
