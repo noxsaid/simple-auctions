@@ -10,7 +10,7 @@ public class AuctionResultRulesTests
 
     // Helper method creates reusable test car auction.
     private static Auction CreateCarAuction(int sellerId = 1) =>
-    new(1, "Volvo V70 D4 Momentum 2015", EndTime, sellerId);
+    new(1, "Volvo V70 D4 Momentum 2015", "Test description", 10000m, "Manual", EndTime.AddDays(-1), EndTime, sellerId);
 
     // Marks method as xUnit test case to be run automatically, First test.
     [Fact]
