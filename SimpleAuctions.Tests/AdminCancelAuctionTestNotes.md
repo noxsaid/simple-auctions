@@ -5,3 +5,6 @@
 Admin is logged in and tries to cancel an auction → allowed; auction is marked cancelled.
 Normal user is logged in and tries to cancel → denied; auction stays unchanged.
 Nobody is logged in and tries to cancel → denied; auction stays unchanged.
+
+ 
+ 
