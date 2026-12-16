@@ -14,10 +14,10 @@ public class AuctionQueryRulesTests
         // Create two ended and two ongoing auctions.
         var auctions = new List<Auction>
         {
-            new Auction(2, "Ended exact", Now, 1),
-            new Auction(1, "Ended past", Now.AddMinutes(-10), 1),
-            new Auction(3, "Active soon", Now.AddHours(1), 1),
-            new Auction(4, "Active later", Now.AddHours(5), 1)
+            new Auction(2, "Ended exact", "Test description", 10000m, "Manual", Now.AddDays(-1), Now, 1),
+            new Auction(1, "Ended past", "Test description", 10000m, "Manual", Now.AddDays(-1), Now.AddMinutes(-10), 1),
+            new Auction(3, "Active soon", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(1), 1),
+            new Auction(4, "Active later", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(5), 1)
         };
 
         // Filter active auctions without sorting.
@@ -41,8 +41,8 @@ public class AuctionQueryRulesTests
         //Create one auction with and one without bids.
         var auctions = new List<Auction>
         {
-            new Auction(1, "With bids", Now.AddHours(2), 1),
-            new Auction(2, "Without bids", Now.AddHours(3), 1)
+            new Auction(1, "With bids", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(2), 1),
+            new Auction(2, "Without bids", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(3), 1)
         };
 
         var bids = new List<Bid>
@@ -70,9 +70,9 @@ public class AuctionQueryRulesTests
         // Create three active auctions with different EndTimes.
         var auctions = new List<Auction>
         {
-            new Auction(1, "In 1h", Now.AddHours(5), 1),
-            new Auction(2, "In 2h", Now.AddHours(1), 1),
-            new Auction(3, "In 3h", Now.AddHours(3), 1)
+            new Auction(1, "In 1h", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(5), 1),
+            new Auction(2, "In 2h", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(1), 1),
+            new Auction(3, "In 3h", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(3), 1)
         };
 
         // Fetch active auctions with no sort parameter.
@@ -89,9 +89,9 @@ public class AuctionQueryRulesTests
     {
         var auctions = new List<Auction>
         {
-            new Auction(1, "Expensive", Now.AddHours(2), 1),
-            new Auction(2, "No bids", Now.AddHours(1), 1),
-            new Auction(3, "Cheaper", Now.AddHours(3), 1)
+            new Auction(1, "Expensive", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(2), 1),
+            new Auction(2, "No bids", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(1), 1),
+            new Auction(3, "Cheaper", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(3), 1)
         };
 
         //Added bids to expensive and cheaper auctions.
@@ -115,9 +115,9 @@ public class AuctionQueryRulesTests
     {
         var auctions = new List<Auction>
         {
-            new Auction(1, "Expensive", Now.AddHours(3), 1),
-            new Auction(2, "No bids", Now.AddHours(1), 1),
-            new Auction(3, "Cheaper", Now.AddHours(2), 1)
+            new Auction(1, "Expensive", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(3), 1),
+            new Auction(2, "No bids", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(1), 1),
+            new Auction(3, "Cheaper", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(2), 1)
         };
         var bids = new List<Bid>
         {
@@ -138,9 +138,9 @@ public class AuctionQueryRulesTests
         //Three different active auctions with different IDs and EndTimes.
         var auctions = new List<Auction>
         {
-            new Auction(10, "Oldest", Now.AddHours(1), 1),
-            new Auction(30, "Newest", Now.AddHours(2), 1),
-            new Auction(20, "Middle", Now.AddHours(3), 1)
+            new Auction(10, "Oldest", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(1), 1),
+            new Auction(30, "Newest", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(2), 1),
+            new Auction(20, "Middle", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(3), 1)
         };
 
         //Fetch auctions by newest first
@@ -158,7 +158,7 @@ public class AuctionQueryRulesTests
         // Create valid active auction
         var auctions = new List<Auction>
         {
-            new Auction(1, "Volvo", Now.AddHours(1), 1)
+            new Auction(1, "Volvo", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(1), 1)
         };
 
         // Call with unsupported sort value
