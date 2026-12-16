@@ -4,6 +4,8 @@ En liten startpunkt för kursprojektet i **Test, integration, leverans**. C#/.NE
 
 ## Kom igång
 
+Driftsatt API: https://simple-auctions-p6ov.onrender.com (första anropet kan ta ungefär en minut)
+
 Du behöver .NET 10 SDK och MySQL 8.0.16 eller senare (exempelvis MySQL 8.4).
 
 1. Klona repositoryt och gå till projektmappen.
