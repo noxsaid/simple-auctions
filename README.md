@@ -45,16 +45,15 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | Tabell | Kolumner |
 | --- | --- |
 | users | id, email (unik), password_hash |
-| auctions | id, name, end_time, seller_id |
+| auctions | id, name, description, start_price, category, start_time, end_time, seller_id |
 | bids | id, amount, time, buyer_id, auction_id |
 
-- Auktioner startar direkt och måste ha namn och en framtida sluttid.
-- Budregel att beloppet får ha högst två decimaler.
-- Inloggning krävs för att skapa auktioner och bud.
-- Alla tider lagras i UTC. Skicka `endTime` som ISO 8601 med `Z` eller explicit offset.
+- Auktioner har en starttid (`startTime`) och sluttid (`endTime`) och kan därför skapas som ej påbörjade (`not_started`) eller direkt pågående (`ongoing`).
+- Budregel att beloppet måste vara större än 0, ha högst två decimaler, vara minst `startPrice` vid första budet och strikt högre än nuvarande högsta bud därefter.
+- Inloggning krävs för att skapa auktioner, se egna auktioner och lägga bud.
+- Alla tider lagras i UTC. Skicka `startTime` och `endTime` som ISO 8601 med `Z` eller explicit offset.
 - Säljare och köpare tas från sessionen. Budets tid sätts av servern.
-- Auktionens status härleds från tiden.
-- Det finns inga startpriser, reservationspriser, dolda bud, adminroller, ändrings-/raderingsfunktioner eller alternativa auktionstyper.
+- Auktionens status härleds dynamiskt från aktuell tid och budhistorik.
 
 `GET /api/auctions/{id}` visar även `ended`, `currentPrice`, `winnerId` och `bids`. Pris är `null` före första budet och vinnare är `null` före avslut eller om bud saknas. Dessa värden lagras inte separat.
 
@@ -67,11 +66,12 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | POST | /api/auth/login | Logga in |
 | GET | /api/auth/login | Kontrollera inloggning |
 | DELETE | /api/auth/login | Logga ut |
-| GET | /api/auctions | Lista auktioner |
+| GET | /api/auctions | Lista auktioner (stödjer `?category=Automatic` eller `?category=Manual`) |
+| GET | /api/auctions/myauction | Lista inloggad säljares egna auktioner inklusive `state` (inloggning krävs) |
 | GET | /api/auctions/{id} | Visa auktion, bud och resultat |
-| POST | /api/auctions | Skapa auktion |
+| POST | /api/auctions | Skapa auktion (inloggning krävs) |
 | GET | /api/auctions/{id}/bids | Visa öppna bud |
-| POST | /api/auctions/{id}/bids | Lägg bud |
+| POST | /api/auctions/{id}/bids | Lägg bud (inloggning krävs) |
 
 Exempel på request bodies:
 
@@ -82,7 +82,14 @@ Exempel på request bodies:
 Samma format används för registrering och inloggning.
 
 ```json
-{ "name": "En gammal synt", "endTime": "2030-01-01T12:00:00Z" }
+{
+  "name": "Volvo V70",
+  "description": "Välskött kombi med full servicehistorik",
+  "startPrice": 45000,
+  "category": "Automatic",
+  "startTime": "2026-12-15T12:00:00Z",
+  "endTime": "2026-12-22T12:00:00Z"
+}
 ```
 
 ### Registrering och inloggning
@@ -114,6 +121,44 @@ Samma format används för registrering och inloggning.
 dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~UserEndpointsTests|FullyQualifiedName~AuthEndpointsTests"
 ```
 * **Postman / Newman:** Importera Postman-collectionen och kör testerna i Postman, eller kör via CLI med Newman mot ett startat API och databas (med testanvändare/`{{registerEmail}}`, utan personliga konton)
+
+## Auktioner (skapa, filtrera och egna auktioner)
+
+#### Skapa auktion (`POST /api/auctions`)
+- **Behörighet:** Alla inloggade användare (`UserId` i sessionen) får skapa auktioner. Ej inloggade får `401 Unauthorized`.
+- **Fält och valideringsregler:**
+  - `name`: Obligatorisk, 1–200 tecken
+  - `description`: Obligatorisk textbeskrivning (får inte vara tom)
+  - `startPrice`: Måste vara större än `0`
+  - `category`: Måste vara `Automatic` eller `Manual` (normaliseras automatiskt till `Automatic` / `Manual`)
+  - `startTime` & `endTime`: Giltiga UTC-tider där `endTime` måste vara i framtiden och efter `startTime`
+- **Statuskoder:**
+  - `201 Created` - Ny auktion skapades och returneras
+  - `400 Bad Request` - Ogiltigt fält (tom beskrivning, negativt startpris, ogiltig kategori osv.)
+  - `401 Unauthorized` - Användaren är inte inloggad
+
+#### Lista och filtrera auktioner (`GET /api/auctions`)
+- Returnerar alla auktioner som JSON-lista (`200 OK`)
+- Stödjer valfri filtrering via parametern `?category=Automatic` eller `?category=Manual`
+- Ogiltigt värde på `category` ger `400 Bad Request`
+
+#### Egna auktioner (`GET /api/auctions/myauction`)
+- **Behörighet:** Kräver inloggning (`401 Unauthorized` om utloggad). Returnerar endast auktioner som tillhör den inloggade säljaren (`sellerId`).
+- **Auktionsstatus (`state`):** Varje auktion returneras med sitt aktuella tillstånd baserat på `startTime`, `endTime` och antal bud:
+  - `not_started` - Ej påbörjad (`now < startTime`)
+  - `ongoing` - Pågående (`startTime <= now < endTime`)
+  - `ended_with_bids` - Avslutad med minst ett bud (`now >= endTime` och `bids.Count > 0`)
+  - `ended_without_bids` - Avslutad utan bud (`now >= endTime` och `bids.Count == 0`)
+
+#### Köra tester (Auktioner)
+- **Enhetstester + Integrationstester (Auktioner):**
+```bash
+dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~AuctionEndpointsTests|FullyQualifiedName~AuctionRepositoryTest"
+```
+- **Postman / Newman:** Importera `postman/auctions.postman_collection.json` och kör i Postman, eller kör via CLI mot ett startat API och databas:
+```bash
+npx newman run postman/auctions.postman_collection.json
+```
 
 ## Budgivning (`/api/auctions/{id}/bids`)
 
