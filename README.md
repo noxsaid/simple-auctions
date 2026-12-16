@@ -44,7 +44,7 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 
 | Tabell | Kolumner |
 | --- | --- |
-| users | id, email (unik), password_hash |
+| users | id, email (unik), password_hash, is_admin (standard 0) |
 | auctions | id, name, end_time, seller_id |
 | bids | id, amount, time, buyer_id, auction_id |
 
@@ -54,7 +54,11 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 - Alla tider lagras i UTC. Skicka `endTime` som ISO 8601 med `Z` eller explicit offset.
 - Säljare och köpare tas från sessionen. Budets tid sätts av servern.
 - Auktionens status härleds från tiden.
-- Det finns inga startpriser, reservationspriser, dolda bud, adminroller, ändrings-/raderingsfunktioner eller alternativa auktionstyper.
+- Adminrollen sätts bara direkt i databasen (`UPDATE users SET is_admin = TRUE WHERE email = '...';`). Det finns ingen endpoint för att bli admin, och `POST /api/users` tar inte emot någon adminflagga.
+- Nya användare är aldrig admin (`is_admin` har standardvärdet `FALSE`).
+- Adminåtgärder, till exempel att avbryta en auktion, kräver `is_admin = TRUE`: ej inloggad → `401`, inloggad men inte admin → `403`.
+- Adminstatus läses från databasen vid varje anrop och sparas inte i sessionen. En borttagen adminroll gäller därför direkt.
+- Det finns inga startpriser, reservationspriser, dolda bud, ändrings-/raderingsfunktioner eller alternativa auktionstyper.
 
 `GET /api/auctions/{id}` visar även `ended`, `currentPrice`, `winnerId` och `bids`. Pris är `null` före första budet och vinnare är `null` före avslut eller om bud saknas. Dessa värden lagras inte separat.
 
@@ -84,6 +88,44 @@ Samma format används för registrering och inloggning.
 ```json
 { "name": "En gammal synt", "endTime": "2030-01-01T12:00:00Z" }
 ```
+
+### Auctions I have bid on
+
+`GET /api/users/me/bids` Kräver en aktiv inloggad session. Returnerar de auktioner som den inloggade användaren har lagt minst ett bud på, även avslutade auktioner. Användarens ID hämtas från sessionen, så klienter kan inte begära en annan användares lista.
+- 200 OK — returnerar en lista med auktioner (en tom lista om användaren inte har lagt några bud).
+- 401 Unauthorized — ingen giltig inloggad session.
+
+
+
+### Registrering och inloggning
+
+#### Registrering (`POST /api/users`)
+* **E-post först** E-postadressen trimmas och görs till gemener (`Trim().ToLowerInvariant()`) innan validering
+* **E-postregler:**
+    * Max 254 tecken totalt och godkänd av `MailAddress`
+    * Max 64 tecken före `@`
+    * Minst en punkt i domänen, med text mellan punkter och minst 2 tecken efter sista punkten
+* **Lösenordsregel:** 1-128 tecken
+* **Statuskoder:**
+    * `201 Created` - Ny användare skapades
+    * `400 Bad Request` - Ogiltig e-post eller ogiltigt lösenord
+    * `409 Conflict` - E-postadressen är redan registrerad (avslöjar att e-postadressen redan finns; *user enumeration* via registrering)
+
+#### Inloggning och session (`/api/auth/login`)
+* **`POST /api/auth/login`:**
+    * `400 Bad Request`- E-post eller lösenord saknas, eller överskrider maxlängd (e-post > 254 tecken eller lösenord > 128 tecken)
+    * `401 Unauthorized`- Felaktiga inloggningsuppgifter
+    * `200 OK`- Lyckad inloggning; returnerar användarobjektet, sparar `UserId` i sessionen och sätter sessionscookien
+* **Varför samma `401`:** Fel lösenord, okänd e-post och ogiltig lagrad hash ger alla `401` så att man inte läcker om konton finns (*user enumeration*), samtidigt som ogiltig lagrad hash inte kraschar med 500
+* **`GET /api/auth/login`:** `200 OK` med `{authenticated: true, user}` om inloggad, annars `401 Unauthorized`
+* **`DELETE /api/auth/login`:** `204 No Content`- rensar sessionen och tar bort sessionscookien, även när man redan är utloggad
+
+#### Köra tester
+* **Enhetstester (Registrering + Inloggning):**
+```bash
+dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~UserEndpointsTests|FullyQualifiedName~AuthEndpointsTests"
+```
+* **Postman / Newman:** Importera Postman-collectionen och kör testerna i Postman, eller kör via CLI med Newman mot ett startat API och databas (med testanvändare/`{{registerEmail}}`, utan personliga konton)
 
 ## Avgränsning
 

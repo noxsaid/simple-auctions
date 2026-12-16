@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <DefaultItemExcludes>$(DefaultItemExcludes);SimpleAuctions.Tests\**</DefaultItemExcludes>
     <UserSecretsId>simple-auctions-local-development</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
