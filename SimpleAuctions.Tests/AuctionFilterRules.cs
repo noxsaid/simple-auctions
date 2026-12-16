@@ -64,4 +64,15 @@ public class AuctionFilterRulesTests
         Assert.Equal(1, single.Id);
         Assert.Equal("ongoing", single.Status);
     }
+
+    //Test 5: A valid filter with no matching auctions should return empty list without error.
+    [Fact]
+    public void Filter_WhenNothingMatches_ReturnEmptyList()
+    {
+        var result = AuctionFilterRules.Filter(SampleAuctions(), "Truck", "ongoing", Now);
+
+        Assert.Null(result.Error);
+        Assert.NotNull(result.Auctions);
+        Assert.Empty(result.Auctions);
+    }
 }
