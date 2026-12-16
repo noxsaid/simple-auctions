@@ -16,4 +16,15 @@ public class AuctionFilterRulesTests
         new(3, "Audi Q7", Now.AddDays(-1), 11, "SUV"),
         new(4, "Saab 9-5", Now.AddHours(-2), 12, "Sedan")
     ];
+
+    //Filtering by category only should return both ongoing and ended matches, ignoring case
+    [Fact]
+    public void Filter_ByCategoryOnly_ReturnsMatchingAuctionsCaseInsensitive()
+    {
+        var result = AuctionFilterRules.Filter(SampleAuctions(), "suv", null, Now);
+
+        Assert.Null(result.Error);
+        Assert.NotNull(result.Auctions);
+        Assert.Equal([1, 3], result.Auctions.Select(a => a.Id));
+    }
 }
