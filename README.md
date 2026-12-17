@@ -74,6 +74,7 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | GET | /api/auctions | Lista auktioner |
 | GET | /api/auctions/{id} | Visa auktion, bud och resultat |
 | POST | /api/auctions | Skapa auktion |
+| POST | /api/auctions/{id}/cancel | Avbryt auktion (admin krävs) |
 | GET | /api/auctions/{id}/bids | Visa öppna bud |
 | POST | /api/auctions/{id}/bids | Lägg bud |
 
