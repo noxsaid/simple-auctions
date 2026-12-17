@@ -236,4 +236,34 @@ public class BidRepositoryTests
         Assert.Null(result.Bid);
         Assert.Empty(await bidRepo.GetByAuction(auction.Id));
     }
+
+        [Fact]
+public async Task Create_BidOnCancelledAuction_ReturnsErrorAndDoesNotSave()
+{
+    var (userRepo, auctionRepo, bidRepo) = await SetupCleanDatabaseAsync();
+
+    var seller = await userRepo.Create("seller@test.se", "hashedpassword");
+    var buyer = await userRepo.Create("buyer@test.se", "hashedpassword");
+
+    var auction = await auctionRepo.Create(
+        "Cancelled test car",
+        "Auction used to verify cancelled bidding",
+        100m,
+        "Manual",
+        DateTimeOffset.UtcNow.AddHours(-1),
+        DateTimeOffset.UtcNow.AddDays(1),
+        seller.Id);
+
+    // Cancel the auction, then confirm the repository changed it.
+    bool cancelled = await auctionRepo.Cancel(auction.Id);
+    Assert.True(cancelled);
+
+    // Try to place a bid on the cancelled auction.
+    var result = await bidRepo.Create(auction.Id, 200m, buyer.Id);
+
+    Assert.True(result.Found);
+    Assert.NotNull(result.Error);
+    Assert.Null(result.Bid);
+    Assert.Empty(await bidRepo.GetByAuction(auction.Id));
+    }
 }

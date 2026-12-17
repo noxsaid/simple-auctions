@@ -48,7 +48,7 @@ public static class AuctionResultRules
         .FirstOrDefault(); // Take top bid/null if no bids exist.
 
         decimal? currentPrice = LeadingBid?.Amount;
-        int? winnerId = ended ? LeadingBid?.BuyerId : null;
+        int? winnerId = ended && !auction.IsCancelled ? LeadingBid?.BuyerId : null;
         return new AuctionEvaluation(ended, status, currentPrice, winnerId, validBids);
     }
 }

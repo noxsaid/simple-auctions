@@ -108,4 +108,26 @@ public class AuctionFilterRulesTests
         Assert.False(single.Ended);
         Assert.Equal("not_started", single.Status);
     }
+
+    [Fact]
+    public void Filter_IncludesCancelledAuctionAndExposesCancellationFlag()
+    {
+        var cancelled = new Auction(
+            6,
+            "Cancelled auction",
+            "Test description",
+            10000m,
+            "Manual",
+            Now.AddHours(-1),
+            Now.AddHours(1),
+            10,
+            IsCancelled: true);
+
+        var result = AuctionFilterRules.Filter([cancelled], null, null, Now);
+
+        Assert.Null(result.Error);
+        var returned = Assert.Single(result.Auctions!);
+        Assert.Equal(cancelled.Id, returned.Id);
+        Assert.True(returned.IsCancelled);
+    }
 }

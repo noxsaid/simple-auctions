@@ -6,10 +6,18 @@ public interface IAuctionRepository
 {
     // a list of all auctions
     Task<List<Auction>> GetAll();
+
     Task<List<Auction>> GetAuctionsBidOnByUser(int userId);
+
+    // finds one auction by its id
     Task<Auction?> GetById(int id);
-    //saves a new auction and returns it with its new id
-    Task<Auction> Create(string name,
+
+    // marks an auction as cancelled without deleting its bids
+    Task<bool> Cancel(int auctionId);
+
+    // saves a new auction and returns it with its new id
+    Task<Auction> Create(
+        string name,
         string description,
         decimal startPrice,
         string category,
@@ -19,6 +27,7 @@ public interface IAuctionRepository
 
     // filters the auctions by car category, manual or automatic
     Task<List<Auction>> GetByCategory(string category);
+
     // finds auctions created by one seller
     Task<List<Auction>> GetBySellerId(int sellerId);
 }

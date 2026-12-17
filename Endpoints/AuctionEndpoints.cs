@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using SimpleAuctions.DTOs;
 using SimpleAuctions.Models;
 using SimpleAuctions.Repositories;
@@ -10,6 +11,7 @@ public static class AuctionEndpoints
     public static void MapAuctionEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auctions");
+
         group.MapGet("", GetAllAuctions);
 
         //Lists active auctions with optional sorting
@@ -38,6 +40,7 @@ public static class AuctionEndpoints
         // Session read stays in the lambda so GetMyAuctions can be called without mocking HttpContext.
         group.MapGet("/myauction", async (HttpContext context, IAuctionRepository auctions, BidRepository bids) =>
         await GetMyAuctions(context.Session.GetInt32("UserId"), auctions, bids));
+
         group.MapGet("/{id:int}", async (int id, IAuctionRepository auctions, BidRepository bids) =>
         {
             var auction = await auctions.GetById(id);
@@ -55,21 +58,66 @@ public static class AuctionEndpoints
                 auction.StartTime,
                 auction.EndTime,
                 auction.SellerId,
-                evaluation.Ended, // True when EndTime has been reached
-                evaluation.Status, // Ongoing/Ended
-                evaluation.CurrentPrice, // highest bid/null
-                evaluation.WinnerId, // Winning buyer ID once ended. 
+                auction.IsCancelled,
+                evaluation.Ended,
+                evaluation.Status,
+                evaluation.CurrentPrice,
+                winnerId = evaluation.WinnerId,
                 evaluation.Bids
             });
         });
 
-        //extracted userId here,reads userId from the session here so CreateAuction can be unit tested without mocking httpContext
-        group.MapPost("", async (CreateAuctionDto data, HttpContext context, IAuctionRepository repository) =>
-        await CreateAuction(data, context.Session.GetInt32("UserId"), repository));
+        group.MapPost("", async (
+            CreateAuctionDto data,
+            HttpContext context,
+            IAuctionRepository repository) =>
+            await CreateAuction(
+                data,
+                context.Session.GetInt32("UserId"),
+                repository));
+
+        group.MapPost("/{id:int}/cancel", async (
+            int id,
+            HttpContext context,
+            IUserRepository users,
+            IAuctionRepository auctions) =>
+            await CancelAuction(
+                id,
+                context.Session.GetInt32("UserId"),
+                users,
+                auctions));
     }
 
-    // method for unit test 
-    public static async Task<IResult> GetAllAuctions(IAuctionRepository repository, string? category = null, string? status = null)
+    public static async Task<IResult> CancelAuction(
+        int auctionId,
+        int? userId,
+        IUserRepository users,
+        IAuctionRepository auctions)
+    {
+        if (userId is null)
+            return Results.Unauthorized();
+
+        var user = await users.GetById(userId.Value);
+        if (user is null || !user.IsAdmin)
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+        var auction = await auctions.GetById(auctionId);
+        if (auction is null)
+            return Results.NotFound();
+
+        if (auction.IsCancelled || auction.EndTime <= DateTimeOffset.UtcNow)
+            return Results.Conflict();
+
+        bool cancelled = await auctions.Cancel(auctionId);
+        return cancelled
+            ? Results.Ok()
+            : Results.Conflict();
+    }
+
+    public static async Task<IResult> GetAllAuctions(
+        IAuctionRepository repository,
+        string? category = null,
+        string? status = null)
     {
         string? normalized = null;
         if (!string.IsNullOrWhiteSpace(category))
@@ -94,23 +142,59 @@ public static class AuctionEndpoints
         return Results.Ok(result.Auctions);
     }
 
-    // method for POST auctions unit test
-    public static async Task<IResult> CreateAuction(CreateAuctionDto data, int? sellerId, IAuctionRepository repository)
+    public static async Task<IResult> CreateAuction(
+        CreateAuctionDto data,
+        int? sellerId,
+        IAuctionRepository repository)
     {
-        if (sellerId is null) return Results.Unauthorized();
+        if (sellerId is null)
+            return Results.Unauthorized();
+
         string? category = CategoryNormalized(data.Category);
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200)
-            return Results.BadRequest(new { message = "Name (1-200 characters ) is required" });
+        {
+            return Results.BadRequest(new
+            {
+                message = "Name (1-200 characters) is required"
+            });
+        }
+
         if (string.IsNullOrWhiteSpace(data.Description))
-            return Results.BadRequest(new { message = "Description is required" });
+        {
+            return Results.BadRequest(new
+            {
+                message = "Description is required"
+            });
+        }
+
         if (data.StartPrice <= 0)
-            return Results.BadRequest(new { message = "StartPrice must be bigger than 0" });
+        {
+            return Results.BadRequest(new
+            {
+                message = "StartPrice must be bigger than 0"
+            });
+        }
+
         if (category is null)
-            return Results.BadRequest(new { message = "Category must be Automatic or Manual" });
-        if (data.StartTime.Year < 1000 || data.EndTime.Year < 1000 || data.EndTime <= now || data.EndTime <= data.StartTime)
-            return Results.BadRequest(new { message = "Name (1-200 characters) and a future endTime is required" });
+        {
+            return Results.BadRequest(new
+            {
+                message = "Category must be Automatic or Manual"
+            });
+        }
+
+        if (data.StartTime.Year < 1000
+            || data.EndTime.Year < 1000
+            || data.EndTime <= now
+            || data.EndTime <= data.StartTime)
+        {
+            return Results.BadRequest(new
+            {
+                message = "A future endTime after startTime is required"
+            });
+        }
 
         var auction = await repository.Create(
             data.Name.Trim(),
@@ -121,14 +205,16 @@ public static class AuctionEndpoints
             data.EndTime,
             sellerId.Value);
 
-        // 201 created + location header pointing at GET /api/auctions/id
         return Results.Created($"/api/auctions/{auction.Id}", auction);
     }
 
-    // returns the logged in sellers own auctions with their states
-    public static async Task<IResult> GetMyAuctions(int? sellerId, IAuctionRepository auctions, BidRepository bids)
+    public static async Task<IResult> GetMyAuctions(
+        int? sellerId,
+        IAuctionRepository auctions,
+        BidRepository bids)
     {
-        if (sellerId is null) return Results.Unauthorized();
+        if (sellerId is null)
+            return Results.Unauthorized();
 
         var ownAuctions = await auctions.GetBySellerId(sellerId.Value);
         DateTimeOffset now = DateTimeOffset.UtcNow;
@@ -138,6 +224,7 @@ public static class AuctionEndpoints
         {
             var history = await bids.GetByAuction(auction.Id);
             string state = GetAuctionState(auction, history.Count > 0, now);
+
             results.Add(new
             {
                 auction.Id,
@@ -148,6 +235,7 @@ public static class AuctionEndpoints
                 auction.StartTime,
                 auction.EndTime,
                 auction.SellerId,
+                auction.IsCancelled,
                 state
             });
         }
@@ -155,44 +243,36 @@ public static class AuctionEndpoints
         return Results.Ok(results);
     }
 
-    // checks which of the 4 states an auction is currently in
-    public static string GetAuctionState(Auction auction, bool hasBids, DateTimeOffset now)
+    public static string GetAuctionState(
+        Auction auction,
+        bool hasBids,
+        DateTimeOffset now)
     {
         if (now < auction.StartTime)
-        {
             return "not_started";
-        }
-        else if (now < auction.EndTime)
-        {
+
+        if (now < auction.EndTime)
             return "ongoing";
-        }
-        else if (hasBids)
-        {
+
+        if (hasBids)
             return "ended_with_bids";
-        }
-        else
-        {
-            return "ended_without_bids";
-        }
+
+        return "ended_without_bids";
     }
 
-    // standardized casing so manual and Manual match the same rows in Mysql
     private static string? CategoryNormalized(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return null;
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
 
         string trimmed = raw.Trim();
+
         if (trimmed.Equals("Automatic", StringComparison.OrdinalIgnoreCase))
-        {
             return "Automatic";
-        }
-        else if (trimmed.Equals("Manual", StringComparison.OrdinalIgnoreCase))
-        {
+
+        if (trimmed.Equals("Manual", StringComparison.OrdinalIgnoreCase))
             return "Manual";
-        }
-        else
-        {
-            return null;
-        }
+
+        return null;
     }
 }

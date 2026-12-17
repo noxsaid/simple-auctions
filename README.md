@@ -77,6 +77,7 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | GET | /api/auctions/myauction | Lista inloggad säljares egna auktioner inklusive `state` (inloggning krävs) |
 | GET | /api/auctions/{id} | Visa auktion, bud och resultat |
 | POST | /api/auctions | Skapa auktion (inloggning krävs) |
+| POST | /api/auctions/{id}/cancel | Avbryt auktion (admin krävs) |
 | GET | /api/auctions/{id}/bids | Visa öppna bud |
 | POST | /api/auctions/{id}/bids | Lägg bud (inloggning krävs) |
 
@@ -105,7 +106,19 @@ Samma format används för registrering och inloggning.
 - 200 OK — returnerar en lista med auktioner (en tom lista om användaren inte har lagt några bud).
 - 401 Unauthorized — ingen giltig inloggad session.
 
+### Cancel auction (admin only)
 
+`POST /api/auctions/{id}/cancel` cancels an auction. The user must be logged in and have `is_admin = true`.
+
+Cancellation marks the auction as cancelled; it does not delete the auction or its bids. Cancelled auctions remain in the auction list and show `isCancelled: true`. Their winner is always `null`, including after the scheduled end time. New bids on cancelled auctions are rejected with `400 Bad Request`.
+
+Responses:
+
+- `200 OK` — auction was cancelled.
+- `401 Unauthorized` — caller is not logged in.
+- `403 Forbidden` — caller is logged in but is not an admin.
+- `404 Not Found` — auction ID does not exist.
+- `409 Conflict` — auction has ended or was already cancelled.
 
 ### Registrering och inloggning
 
