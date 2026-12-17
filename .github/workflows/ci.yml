@@ -254,10 +254,21 @@ jobs:
           path: publish
           retention-days: 30
 
+    # 4c. Deploy to Render: only on push to dev, when all checks are green.
+  deploy:
+    name: Deploy to Render
+    needs: build-artifact
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    uses: ./.github/workflows/deploy.yml
+    secrets:
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+
+
   # 5. Overview: always runs, collects every report into one summary on the run page.
   report:
     name: Test overview
-    needs: [security, sast, lint, unit-tests, api-tests, build-artifact]
+    needs: [security, sast, lint, unit-tests, api-tests, build-artifact, deploy]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -279,6 +290,7 @@ jobs:
             echo "| Unit tests | ${{ needs.unit-tests.result }} |"
             echo "| Integration + API tests | ${{ needs.api-tests.result }} |"
             echo "| Build artifact | ${{ needs.build-artifact.result }} |"
+            echo "| Deploy to Render | ${{ needs.deploy.result }} |"
             echo ""
             echo "Reports (download under Artifacts):"
             ls -R reports || echo "No reports found"
