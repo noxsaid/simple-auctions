@@ -23,7 +23,9 @@ public static class AuctionResultRules
     {
         //Check if current time has reached or passed EndTime
         var ended = now >= auction.EndTime;
-        var status = ended ? "ended" : "ongoing";
+        var status = now < auction.StartTime
+            ? "not_started"
+            : ended ? "ended" : "ongoing";
 
         var validBids = bids
         // Keep only the bids that meet all rules.
@@ -31,6 +33,7 @@ public static class AuctionResultRules
         b.AuctionId == auction.Id && //Gives the auction specificity
         b.BuyerId != auction.SellerId && // Seller can't be a bidder
         b.Amount > 0 && // bid must be greater than 0
+        b.Time >= auction.StartTime &&
         b.Time < auction.EndTime //bid must be placed before the auction ends
         )
         .OrderBy(b => b.Time)
