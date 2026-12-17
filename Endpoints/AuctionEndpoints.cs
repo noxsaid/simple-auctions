@@ -10,15 +10,7 @@ public static class AuctionEndpoints
     public static void MapAuctionEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auctions");
-        group.MapGet("", async (string? category, string? status, IAuctionRepository repository) =>
-        {
-            var allAuctions = await repository.GetAll();
-            var result = AuctionFilterRules.Filter(allAuctions, category, status, DateTimeOffset.UtcNow);
-            if (result.Error is not null)
-                return Results.BadRequest(new { message = result.Error });
-
-            return Results.Ok(result.Auctions);
-        });
+        group.MapGet("", GetAllAuctions);
 
         //Lists active auctions with optional sorting
         group.MapGet("/active", async (string? sort, IAuctionRepository auctions, BidRepository bids) =>
@@ -29,7 +21,7 @@ public static class AuctionEndpoints
 
             foreach (var auction in allAuctions)
             {
-                if (auction.EndTime > now)
+                if (auction.StartTime <= now && auction.EndTime > now)
                 {
                     var auctionBids = await bids.GetByAuction(auction.Id);
                     allBids.AddRange(auctionBids);
@@ -77,19 +69,29 @@ public static class AuctionEndpoints
     }
 
     // method for unit test 
-    public static async Task<IResult> GetAllAuctions(IAuctionRepository repository, string? category = null)
+    public static async Task<IResult> GetAllAuctions(IAuctionRepository repository, string? category = null, string? status = null)
     {
-        if (string.IsNullOrWhiteSpace(category))
+        string? normalized = null;
+        if (!string.IsNullOrWhiteSpace(category))
         {
-            return Results.Ok(await repository.GetAll());
+            normalized = CategoryNormalized(category);
+            if (normalized is null)
+            {
+                return Results.BadRequest(new { message = "Category needs to be Automatic or Manual" });
+            }
         }
 
-        string? normalized = CategoryNormalized(category);
-        if (normalized is null)
+        var auctions = normalized is null
+            ? await repository.GetAll()
+            : await repository.GetByCategory(normalized);
+
+        var result = AuctionFilterRules.Filter(auctions, normalized, status, DateTimeOffset.UtcNow);
+        if (result.Error is not null)
         {
-            return Results.BadRequest(new { message = "Category needs to be Automatic or Manual" });
+            return Results.BadRequest(new { message = result.Error });
         }
-        return Results.Ok(await repository.GetByCategory(normalized));
+
+        return Results.Ok(result.Auctions);
     }
 
     // method for POST auctions unit test
