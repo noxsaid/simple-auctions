@@ -1,6 +1,8 @@
 using SimpleAuctions.DTOs;
-using SimpleAuctions.Repositories;
 using SimpleAuctions.Models;
+using SimpleAuctions.Repositories;
+using SimpleAuctions.Rules;
+
 namespace SimpleAuctions.Endpoints;
 
 public static class AuctionEndpoints
@@ -9,6 +11,30 @@ public static class AuctionEndpoints
     {
         var group = app.MapGroup("/api/auctions");
         group.MapGet("", GetAllAuctions);
+
+        //Lists active auctions with optional sorting
+        group.MapGet("/active", async (string? sort, IAuctionRepository auctions, BidRepository bids) =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            var allAuctions = await auctions.GetAll();
+            var allBids = new List<Bid>();
+
+            foreach (var auction in allAuctions)
+            {
+                if (auction.StartTime <= now && auction.EndTime > now)
+                {
+                    var auctionBids = await bids.GetByAuction(auction.Id);
+                    allBids.AddRange(auctionBids);
+                }
+            }
+
+            var result = AuctionQueryRules.GetActiveAuctions(allAuctions, allBids, sort, now);
+            if (result.Error is not null)
+                return Results.BadRequest(new { message = result.Error });
+
+            return Results.Ok(result.Auctions);
+        });
+
         // Session read stays in the lambda so GetMyAuctions can be called without mocking HttpContext.
         group.MapGet("/myauction", async (HttpContext context, IAuctionRepository auctions, BidRepository bids) =>
         await GetMyAuctions(context.Session.GetInt32("UserId"), auctions, bids));
@@ -16,9 +42,9 @@ public static class AuctionEndpoints
         {
             var auction = await auctions.GetById(id);
             if (auction is null) return Results.NotFound();
-            var history = await bids.GetByAuction(id);
-            bool ended = DateTimeOffset.UtcNow >= auction.EndTime;
-            var highest = history.FirstOrDefault();
+
+            var history = await bids.GetByAuction(id); // fetches all bids for this auction
+            var evaluation = AuctionResultRules.Evaluate(auction, history, DateTimeOffset.UtcNow); // Evaluates status, price and winner.
             return Results.Ok(new
             {
                 auction.Id,
@@ -29,10 +55,11 @@ public static class AuctionEndpoints
                 auction.StartTime,
                 auction.EndTime,
                 auction.SellerId,
-                ended,
-                currentPrice = highest?.Amount,
-                winnerId = ended ? highest?.BuyerId : null,
-                bids = history
+                evaluation.Ended, // True when EndTime has been reached
+                evaluation.Status, // Ongoing/Ended
+                evaluation.CurrentPrice, // highest bid/null
+                evaluation.WinnerId, // Winning buyer ID once ended. 
+                evaluation.Bids
             });
         });
 
@@ -42,19 +69,29 @@ public static class AuctionEndpoints
     }
 
     // method for unit test 
-    public static async Task<IResult> GetAllAuctions(IAuctionRepository repository, string? category = null)
+    public static async Task<IResult> GetAllAuctions(IAuctionRepository repository, string? category = null, string? status = null)
     {
-        if (string.IsNullOrWhiteSpace(category))
+        string? normalized = null;
+        if (!string.IsNullOrWhiteSpace(category))
         {
-            return Results.Ok(await repository.GetAll());
+            normalized = CategoryNormalized(category);
+            if (normalized is null)
+            {
+                return Results.BadRequest(new { message = "Category needs to be Automatic or Manual" });
+            }
         }
 
-        string? normalized = CategoryNormalized(category);
-        if (normalized is null)
+        var auctions = normalized is null
+            ? await repository.GetAll()
+            : await repository.GetByCategory(normalized);
+
+        var result = AuctionFilterRules.Filter(auctions, normalized, status, DateTimeOffset.UtcNow);
+        if (result.Error is not null)
         {
-            return Results.BadRequest(new { message = "Category needs to be Automatic or Manual" });
+            return Results.BadRequest(new { message = result.Error });
         }
-        return Results.Ok(await repository.GetByCategory(normalized));
+
+        return Results.Ok(result.Auctions);
     }
 
     // method for POST auctions unit test
