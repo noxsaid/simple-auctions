@@ -46,9 +46,12 @@ public static class AuctionEndpoints
                 auction.StartTime,
                 auction.EndTime,
                 auction.SellerId,
+                auction.IsCancelled,
                 ended,
                 currentPrice = highest?.Amount,
-                winnerId = ended ? highest?.BuyerId : null,
+                winnerId = auction.IsCancelled || !ended
+                    ? null
+                    : highest?.BuyerId,
                 bids = history
             });
         });
@@ -62,34 +65,42 @@ public static class AuctionEndpoints
                 context.Session.GetInt32("UserId"),
                 repository));
 
-        // Temporary route registration for the cancellation feature.
-        // Admin lookup and database cancellation will be added in later steps.
-        group.MapPost("/{id:int}/cancel", (
+        group.MapPost("/{id:int}/cancel", async (
             int id,
             HttpContext context,
-            IAuctionRepository repository) =>
-            CancelAuction(
+            IUserRepository users,
+            IAuctionRepository auctions) =>
+            await CancelAuction(
                 id,
                 context.Session.GetInt32("UserId"),
-                isAdmin: false,
-                repository));
+                users,
+                auctions));
     }
 
-    // Temporary handler for the first cancellation unit test.
-    public static IResult CancelAuction(
+    public static async Task<IResult> CancelAuction(
         int auctionId,
         int? userId,
-        bool isAdmin,
-        IAuctionRepository repository)
+        IUserRepository users,
+        IAuctionRepository auctions)
     {
         if (userId is null)
             return Results.Unauthorized();
 
-        if (!isAdmin)
-        
-        return Results.StatusCode(StatusCodes.Status403Forbidden);
+        var user = await users.GetById(userId.Value);
+        if (user is null || !user.IsAdmin)
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
 
-        return Results.StatusCode(StatusCodes.Status501NotImplemented);
+        var auction = await auctions.GetById(auctionId);
+        if (auction is null)
+            return Results.NotFound();
+
+        if (auction.IsCancelled || auction.EndTime <= DateTimeOffset.UtcNow)
+            return Results.Conflict();
+
+        bool cancelled = await auctions.Cancel(auctionId);
+        return cancelled
+            ? Results.Ok()
+            : Results.Conflict();
     }
 
     public static async Task<IResult> GetAllAuctions(
@@ -101,10 +112,12 @@ public static class AuctionEndpoints
 
         string? normalized = CategoryNormalized(category);
         if (normalized is null)
+        {
             return Results.BadRequest(new
             {
                 message = "Category needs to be Automatic or Manual"
             });
+        }
 
         return Results.Ok(await repository.GetByCategory(normalized));
     }
@@ -121,28 +134,36 @@ public static class AuctionEndpoints
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200)
+        {
             return Results.BadRequest(new
             {
                 message = "Name (1-200 characters) is required"
             });
+        }
 
         if (string.IsNullOrWhiteSpace(data.Description))
+        {
             return Results.BadRequest(new
             {
                 message = "Description is required"
             });
+        }
 
         if (data.StartPrice <= 0)
+        {
             return Results.BadRequest(new
             {
                 message = "StartPrice must be bigger than 0"
             });
+        }
 
         if (category is null)
+        {
             return Results.BadRequest(new
             {
                 message = "Category must be Automatic or Manual"
             });
+        }
 
         if (data.StartTime.Year < 1000
             || data.EndTime.Year < 1000
@@ -194,6 +215,7 @@ public static class AuctionEndpoints
                 auction.StartTime,
                 auction.EndTime,
                 auction.SellerId,
+                auction.IsCancelled,
                 state
             });
         }

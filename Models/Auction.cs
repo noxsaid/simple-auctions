@@ -8,4 +8,5 @@ public record Auction(
     string Category,
     DateTimeOffset StartTime,
     DateTimeOffset EndTime,
-    int SellerId);
+    int SellerId,
+    bool IsCancelled = false);
