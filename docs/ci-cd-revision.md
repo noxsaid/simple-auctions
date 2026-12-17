@@ -37,7 +37,8 @@ Den här filen går igenom vår pipeline (`.github/workflows/ci.yml`) mot lärar
 4. **CodeQL v3 → v4.** v3 är utfasad.
 5. **Ruleset på `main`** med krav på PR och gröna `Unit tests` och `API tests`. Det täcker matrisens rad "PR dev → main: kontrollera att versionen har godkända integrationstester", utan att workflowen behöver ändras.
 6. **Lint på PR (ännu inte blockerande).** Ett nytt jobb, *Lint (format check)*, kör `dotnet format --verify-no-changes` på API- och testprojektet vid varje PR. Stegen har `continue-on-error: true`: fel syns i loggen men stoppar inte PR:en än. Samtidigt har vi formaterat våra egna filer (AuthEndpoints, UserEndpoints, UserRepository), så 39 av de 43 gamla felen på dev är borta.
-7. **Byggartefakt vid push till dev.** Ett nytt jobb, *Build artifact*, körs bara efter merge till dev när API-testerna är gröna. Det kör `dotnet publish -c Release` och sparar resultatet som artefakten `simple-auctions-api` i 30 dagar. Artefakten är redo att driftsättas när vi har en miljö.
+7. **Byggartefakt vid push till dev.** Ett nytt jobb, *Build artifact*, körs bara efter merge till dev när API-testerna är gröna. Det kör `dotnet publish -c Release` och sparar resultatet som artefakten `simple-auctions-api` i 30 dagar. Render bygger sin egen version från vår Dockerfile, så artefakten används inte i driftsättningen.
+8. **Driftsättning och röktest från CI.** Efter merge till dev startar jobbet *Deploy to Render* när alla checks är gröna. Det väntar tills den nya versionen är live och kontrollerar sedan `/health` och `/api/auctions`. Det andra anropet visar att databasen svarar. Auto-Deploy i Render är avstängt, så att varje merge bara driftsätts en gång.
 
 Jobbnamnen `Unit tests` och `API tests` är oförändrade, eftersom de är obligatoriska checks i våra rulesets.
 
@@ -53,13 +54,13 @@ Jobbnamnen `Unit tests` och `API tests` är oförändrade, eftersom de är oblig
 | API-tester med Newman | ✓ | ✓ | ✓ (krävs) | — |
 | Formatering och lint | ✓ (varnar, blockerar inte) | — | ✓ (varnar) | — |
 | Bygg artefakt | — | ✓ | — | — |
-| Driftsätt och röktest | — | — | — | — |
+| Driftsätt och röktest | — | ✓ | — | — |
 
 ## Vad vi medvetet inte gör än (och varför)
 
 - **Integrationstester redan på PR till dev.** Matrisen säger "vid behov". Vi kör dem på varje PR eftersom de tar under en sekund och MySQL-containern ändå startas för API-testerna. Felen hittas då före merge i stället för efter.
 - **Lint som blockerande check.** Lint-jobbet varnar men stoppar inte PR:er. Vi kontrollerade de öppna branscherna lokalt: `feature/bidding` har 43 formateringsfel, `post-auctions` 16 och `Ramez` 11, och dev har 4 kvar i `AuctionEndpoints.cs`. Om lint blockerade nu skulle alla deras PR:er bli röda på deadlinedagen. Vi formaterade inte `AuctionEndpoints.cs` själva, eftersom `Ramez` och `post-auctions` ändrar den filen och det skulle ge mergekonflikter.
-- **Testmiljö, driftsättning och röktest.** API:et är nu driftsatt på Render från `dev` (`https://simple-auctions-p6ov.onrender.com`), men ett automatiskt röktest saknas fortfarande.
+- **Separat testmiljö och driftsättning från `main`.** Vi har bara en miljö på Render, och den driftsätts från `dev`.
 - **`AuctionRepositoryTests` i CI: åtgärdat i PR #12.** Alla repository-tester (Auction, Bid, User) läser nu `TEST_DB_CONNECTION` och körs i CI mot MySQL (8 tester). De tömmer tabeller, så de ligger i samma xUnit-collection och körs aldrig parallellt. Steget körs innan API:et startas, så Newman påverkas inte.
 
 ## Teknisk skuld från revideringen
@@ -68,4 +69,4 @@ Jobbnamnen `Unit tests` och `API tests` är oförändrade, eftersom de är oblig
 |---|---|---|
 | Gamla formateringsfel, lint blockerar inte | Kvalitetsskuld (passiv) | Alla kör `dotnet format` innan PR. När branscherna är mergade: ta bort `continue-on-error` så lint blockerar |
 | `AuctionRepositoryTests` utanför CI, hårdkodat lösenord | Testskuld (aktiv) | Åtgärdad (PR #12) |
-| Inget automatiskt röktest | Designskuld (aktiv) | Lägg till röktest mot driftsatt API (`https://simple-auctions-p6ov.onrender.com`, driftsättning från `dev` är klar) |
+| Inget automatiskt röktest | Designskuld (aktiv) | Åtgärdad (PR #25) |
