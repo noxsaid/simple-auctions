@@ -168,4 +168,39 @@ public class AuctionQueryRulesTests
         Assert.NotNull(result.Error);
         Assert.Null(result.Auctions);
     }
+
+    [Fact]
+    public void GetActiveAuctions_ExcludesNotStartedAuctions()
+    {
+        var auctions = new List<Auction>
+        {
+            new Auction(1, "Active", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(2), 1),
+            new Auction(2, "Starts next week", "Test description", 10000m, "Automatic", Now.AddDays(7), Now.AddDays(10), 1)
+        };
+
+        var result = AuctionQueryRules.GetActiveAuctions(auctions, [], sort: null, Now);
+
+        Assert.Null(result.Error);
+        var single = Assert.Single(result.Auctions!);
+        Assert.Equal(1, single.Id);
+    }
+
+    [Fact]
+    public void GetActiveAuctions_SortByPriceAsc_UsesStartPriceWhenNoBids()
+    {
+        var auctions = new List<Auction>
+        {
+            new Auction(1, "High start price no bids", "Test description", 90000m, "Automatic", Now.AddHours(-1), Now.AddHours(2), 1),
+            new Auction(2, "Lower bid", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(3), 1)
+        };
+        var bids = new List<Bid>
+        {
+            new Bid(1, 20000m, Now.AddMinutes(-5), BuyerId: 2, AuctionId: 2)
+        };
+
+        var result = AuctionQueryRules.GetActiveAuctions(auctions, bids, sort: "priceAsc", Now);
+
+        Assert.Null(result.Error);
+        Assert.Equal([2, 1], result.Auctions!.Select(a => a.Id));
+    }
 }
