@@ -36,7 +36,8 @@ public static class AuctionResultRules
         b.Time >= auction.StartTime &&
         b.Time < auction.EndTime //bid must be placed before the auction ends
         )
-        .OrderBy(b => b.Time)
+        .OrderByDescending(b => b.Amount)
+        .ThenBy(b => b.Time)
         .ThenBy(b => b.Id)
         .ToList();
 
