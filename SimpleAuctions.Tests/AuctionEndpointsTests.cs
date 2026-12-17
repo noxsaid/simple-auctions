@@ -4,6 +4,7 @@ using SimpleAuctions.DTOs;
 using SimpleAuctions.Endpoints;
 using SimpleAuctions.Models;
 using SimpleAuctions.Repositories;
+using SimpleAuctions.Rules;
 using Xunit;
 namespace SimpleAuctions.Tests;
 
