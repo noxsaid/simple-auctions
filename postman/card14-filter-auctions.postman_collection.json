@@ -75,18 +75,18 @@
             }
         },
         {
-            "name": "3. Create SUV auction",
+            "name": "3. Create Automatic auction",
             "event": [
                 {
                     "listen": "test",
                     "script": {
                         "type": "text/javascript",
                         "exec": [
-                            "pm.test(\"SUV auction created (201)\", function () {",
+                            "pm.test(\"Automatic auction created (201)\", function () {",
                             "    pm.response.to.have.status(201);",
                             "    const data = pm.response.json();",
-                            "    pm.expect(data.category).to.eql(\"SUV\");",
-                            "    pm.environment.set(\"rk14SuvId\", data.id);",
+                            "    pm.expect(data.category).to.eql(\"Automatic\");",
+                            "    pm.environment.set(\"rk14AutoId\", data.id);",
                             "});"
                         ]
                     }
@@ -97,7 +97,7 @@
                 "header": [],
                 "body": {
                     "mode": "raw",
-                    "raw": "{\n  \"name\": \"Volvo XC90 Recharge\",\n  \"endTime\": \"2030-05-01T12:00:00Z\",\n  \"category\": \"SUV\"\n}",
+                    "raw": "{\n  \"name\": \"Volvo XC90 Recharge\",\n  \"description\": \"Automatic family SUV\",\n  \"startPrice\": 50000,\n  \"category\": \"Automatic\",\n  \"startTime\": \"2025-01-01T12:00:00Z\",\n  \"endTime\": \"2030-05-01T12:00:00Z\"\n}",
                     "options": {
                         "raw": {
                             "language": "json"
@@ -108,18 +108,18 @@
             }
         },
         {
-            "name": "4. Create Sedan auction",
+            "name": "4. Create Manual auction",
             "event": [
                 {
                     "listen": "test",
                     "script": {
                         "type": "text/javascript",
                         "exec": [
-                            "pm.test(\"Sedan auction created (201)\", function () {",
+                            "pm.test(\"Manual auction created (201)\", function () {",
                             "    pm.response.to.have.status(201);",
                             "    const data = pm.response.json();",
-                            "    pm.expect(data.category).to.eql(\"Sedan\");",
-                            "    pm.environment.set(\"rk14SedanId\", data.id);",
+                            "    pm.expect(data.category).to.eql(\"Manual\");",
+                            "    pm.environment.set(\"rk14ManualId\", data.id);",
                             "});"
                         ]
                     }
@@ -130,7 +130,7 @@
                 "header": [],
                 "body": {
                     "mode": "raw",
-                    "raw": "{\n  \"name\": \"Polestar 2 Long Range\",\n  \"endTime\": \"2030-06-01T12:00:00Z\",\n  \"category\": \"Sedan\"\n}",
+                    "raw": "{\n  \"name\": \"Saab 9-5 Aero\",\n  \"description\": \"Manual turbo sedan\",\n  \"startPrice\": 35000,\n  \"category\": \"Manual\",\n  \"startTime\": \"2025-01-01T12:00:00Z\",\n  \"endTime\": \"2030-06-01T12:00:00Z\"\n}",
                     "options": {
                         "raw": {
                             "language": "json"
@@ -148,16 +148,16 @@
                     "script": {
                         "type": "text/javascript",
                         "exec": [
-                            "pm.test(\"Returns 200 with only SUV auctions\", function () {",
+                            "pm.test(\"Returns 200 with only Automatic auctions\", function () {",
                             "    pm.response.to.have.status(200);",
                             "    const data = pm.response.json();",
                             "    pm.expect(data).to.be.an(\"array\").that.is.not.empty;",
                             "    data.forEach(a => {",
-                            "        pm.expect(a.category.toLowerCase()).to.eql(\"suv\");",
+                            "        pm.expect(a.category.toLowerCase()).to.eql(\"automatic\");",
                             "    });",
                             "    const ids = data.map(a => a.id);",
-                            "    pm.expect(ids).to.include(pm.environment.get(\"rk14SuvId\"));",
-                            "    pm.expect(ids).to.not.include(pm.environment.get(\"rk14SedanId\"));",
+                            "    pm.expect(ids).to.include(pm.environment.get(\"rk14AutoId\"));",
+                            "    pm.expect(ids).to.not.include(pm.environment.get(\"rk14ManualId\"));",
                             "});"
                         ]
                     }
@@ -166,7 +166,7 @@
             "request": {
                 "method": "GET",
                 "header": [],
-                "url": "http://localhost:5000/api/auctions?category=suv"
+                "url": "http://localhost:5000/api/auctions?category=automatic"
             }
         },
         {
@@ -224,7 +224,34 @@
             }
         },
         {
-            "name": "8. GET auctions - filter by category and status together",
+            "name": "8. GET auctions - filter by status=not_started",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Returns 200 with only not_started auctions\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "    const data = pm.response.json();",
+                            "    pm.expect(data).to.be.an(\"array\");",
+                            "    data.forEach(a => {",
+                            "        pm.expect(a.ended).to.eql(false);",
+                            "        pm.expect(a.status).to.eql(\"not_started\");",
+                            "    });",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions?status=not_started"
+            }
+        },
+        {
+            "name": "9. GET auctions - filter by category and status together",
             "event": [
                 {
                     "listen": "test",
@@ -236,7 +263,7 @@
                             "    const data = pm.response.json();",
                             "    pm.expect(data).to.be.an(\"array\").that.is.not.empty;",
                             "    data.forEach(a => {",
-                            "        pm.expect(a.category.toLowerCase()).to.eql(\"suv\");",
+                            "        pm.expect(a.category.toLowerCase()).to.eql(\"automatic\");",
                             "        pm.expect(a.status).to.eql(\"ongoing\");",
                             "    });",
                             "});"
@@ -247,20 +274,20 @@
             "request": {
                 "method": "GET",
                 "header": [],
-                "url": "http://localhost:5000/api/auctions?category=SUV&status=ongoing"
+                "url": "http://localhost:5000/api/auctions?category=Automatic&status=ongoing"
             }
         },
         {
-            "name": "9. GET auctions - filter matching nothing returns empty list",
+            "name": "10. GET auctions - invalid category returns 400",
             "event": [
                 {
                     "listen": "test",
                     "script": {
                         "type": "text/javascript",
                         "exec": [
-                            "pm.test(\"Returns 200 with empty array when nothing matches\", function () {",
-                            "    pm.response.to.have.status(200);",
-                            "    pm.expect(pm.response.json()).to.be.an(\"array\").that.is.empty;",
+                            "pm.test(\"Invalid category returns 400 Bad Request\", function () {",
+                            "    pm.response.to.have.status(400);",
+                            "    pm.expect(pm.response.json().message).to.be.a(\"string\");",
                             "});"
                         ]
                     }
@@ -269,11 +296,11 @@
             "request": {
                 "method": "GET",
                 "header": [],
-                "url": "http://localhost:5000/api/auctions?category=NoSuchCategory123"
+                "url": "http://localhost:5000/api/auctions?category=Electric"
             }
         },
         {
-            "name": "10. GET auctions - invalid status returns 400",
+            "name": "11. GET auctions - invalid status returns 400",
             "event": [
                 {
                     "listen": "test",
@@ -295,7 +322,7 @@
             }
         },
         {
-            "name": "11. Logout (clean up)",
+            "name": "12. Logout (clean up)",
             "event": [
                 {
                     "listen": "test",

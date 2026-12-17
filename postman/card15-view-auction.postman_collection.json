@@ -96,7 +96,7 @@
                 "header": [],
                 "body": {
                     "mode": "raw",
-                    "raw": "{\n  \"name\": \"Volvo XC60 T8\",\n  \"endTime\": \"2030-01-01T12:00:00Z\"\n}",
+                    "raw": "{\n  \"name\": \"Volvo XC60 T8\",\n  \"description\": \"Plug-in hybrid in good condition\",\n  \"startPrice\": 50000,\n  \"category\": \"Automatic\",\n  \"startTime\": \"2025-01-01T12:00:00Z\",\n  \"endTime\": \"2030-01-01T12:00:00Z\"\n}",
                     "options": {
                         "raw": {
                             "language": "json"

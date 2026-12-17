@@ -96,7 +96,7 @@
                 "header": [],
                 "body": {
                     "mode": "raw",
-                    "raw": "{\n  \"name\": \"BMW M3 Touring\",\n  \"endTime\": \"2031-05-01T12:00:00Z\"\n}",
+                    "raw": "{\n  \"name\": \"BMW M3 Touring\",\n  \"description\": \"Clean touring with full service history\",\n  \"startPrice\": 10000,\n  \"category\": \"Automatic\",\n  \"startTime\": \"2025-01-01T12:00:00Z\",\n  \"endTime\": \"2031-05-01T12:00:00Z\"\n}",
                     "options": {
                         "raw": {
                             "language": "json"
@@ -127,7 +127,7 @@
                 "header": [],
                 "body": {
                     "mode": "raw",
-                    "raw": "{\n  \"name\": \"Saab 9-5 Aero\",\n  \"endTime\": \"2028-06-01T12:00:00Z\"\n}",
+                    "raw": "{\n  \"name\": \"Saab 9-5 Aero\",\n  \"description\": \"Manual Aero in great condition\",\n  \"startPrice\": 15000,\n  \"category\": \"Manual\",\n  \"startTime\": \"2025-01-01T12:00:00Z\",\n  \"endTime\": \"2028-06-01T12:00:00Z\"\n}",
                     "options": {
                         "raw": {
                             "language": "json"
@@ -265,12 +265,12 @@
                     "script": {
                         "type": "text/javascript",
                         "exec": [
-                            "pm.test(\"Returns 200 sorted by currentPrice asc\", function () {",
+                            "pm.test(\"Returns 200 sorted by currentPrice or startPrice asc\", function () {",
                             "    pm.response.to.have.status(200);",
                             "    const data = pm.response.json();",
                             "    for (let i = 1; i < data.length; i++) {",
-                            "        const prev = data[i - 1].currentPrice ?? 0;",
-                            "        const curr = data[i].currentPrice ?? 0;",
+                            "        const prev = data[i - 1].currentPrice ?? data[i - 1].startPrice;",
+                            "        const curr = data[i].currentPrice ?? data[i].startPrice;",
                             "        pm.expect(prev).to.be.at.most(curr);",
                             "    }",
                             "});"
@@ -292,12 +292,12 @@
                     "script": {
                         "type": "text/javascript",
                         "exec": [
-                            "pm.test(\"Returns 200 sorted by currentPrice desc\", function () {",
+                            "pm.test(\"Returns 200 sorted by currentPrice or startPrice desc\", function () {",
                             "    pm.response.to.have.status(200);",
                             "    const data = pm.response.json();",
                             "    for (let i = 1; i < data.length; i++) {",
-                            "        const prev = data[i - 1].currentPrice ?? 0;",
-                            "        const curr = data[i].currentPrice ?? 0;",
+                            "        const prev = data[i - 1].currentPrice ?? data[i - 1].startPrice;",
+                            "        const curr = data[i].currentPrice ?? data[i].startPrice;",
                             "        pm.expect(prev).to.be.at.least(curr);",
                             "    }",
                             "});"

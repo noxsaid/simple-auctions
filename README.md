@@ -202,17 +202,17 @@ Logiken för budgivningen testas både med enhetstester (Xunit) och integrations
 
 #### Auktionsresultat och detaljer (`GET /api/auctions/{id}`)
 - Publik endpoint (ingen inloggning krävs).
-- Returnerar auktionens uppgifter samt beräknad status (`Ended`, `Status` som `Ongoing` eller `Ended`), `CurrentPrice` (högsta bud eller `null`), `WinnerId` (vinnande köpare när auktionen är avslutad, annars `null`) och budhistorik (`Bids`).
+- Returnerar auktionens uppgifter samt beräknad status (`ended`, `status` som `not_started`, `ongoing` eller `ended`), `currentPrice` (högsta bud eller `null`), `winnerId` (vinnande köpare när auktionen är avslutad, annars `null`) och budhistorik (`bids`, sorterad med högsta bud först).
 - Returnerar `404 Not Found` om auktionen inte finns.
 
 #### Filtrera auktioner (`GET /api/auctions`)
-- Stödjer valfri filtrering via `?category=...` (skiftlägesokänsligt, standard `"General"`) och/eller `?status=ongoing` eller `?status=ended`.
+- Stödjer valfri filtrering via `?category=Automatic` eller `?category=Manual` (skiftlägesokänsligt) och/eller `?status=not_started`, `ongoing` eller `ended`.
 - Returnerar `200 OK` med matchande auktioner (eller en tom lista `[]` om inget matchar).
-- Ogiltigt värde på `status` ger `400 Bad Request`.
+- Ogiltigt värde på `category` eller `status` ger `400 Bad Request`.
 
 #### Lista aktiva auktioner med sortering (`GET /api/auctions/active`)
-- Publik endpoint som returnerar pågående auktioner (`endTime > now`).
-- Stödjer valfri sortering med `?sort=endTime` (närmast sluttid först) eller `?sort=price` (högsta aktuella bud först).
+- Publik endpoint som returnerar pågående auktioner (`startTime <= now < endTime`).
+- Stödjer valfri sortering med `?sort=endingSoon` (standard, närmast sluttid först), `?sort=priceAsc` (lägsta aktuella pris eller startpris först), `?sort=priceDesc` (högsta aktuella pris eller startpris först) eller `?sort=newest` (högsta ID först).
 - Ogiltigt värde på `sort` ger `400 Bad Request`.
 
 #### Köra tester (Kort 13, 14 och 15)
@@ -220,11 +220,15 @@ Logiken för budgivningen testas både med enhetstester (Xunit) och integrations
 ```bash
 dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~AuctionResultRulesTests|FullyQualifiedName~AuctionFilterRulesTests|FullyQualifiedName~AuctionQueryRulesTests"
 ```
+- **Integrationstester:**
+```bash
+dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~AuctionIntegrationRepositoryTests"
+```
 - **Postman / Newman:** Importera filerna från `postman/` och kör dem i Postman (eller via Newman mot ett startat API och databas):
-  - `postman/card13-list-active-auctions.postman_collection.json` – testar listning av aktiva auktioner, sortering (`endTime`/`price`) och `400` vid ogiltig sortering.
-  - `postman/card14-filter-auctions.postman_collection.json` – testar filtrering på `category`, `status`, kombinationer, tom lista och `400` vid ogiltig status.
-  - `postman/card15-view-auction.postman_collection.json` – testar auktionsdetaljer, budhistorik, avslutad auktion och `404`.
-
+  - `postman/card13-list-active-auctions.postman_collection.json` – testar listning av aktiva auktioner, sortering (`endingSoon`, `priceAsc`, `priceDesc`, `newest`) och `400` vid ogiltig sortering.
+  - `postman/card14-filter-auctions.postman_collection.json` – testar filtrering på `category` (`Automatic`/`Manual`), `status` (`not_started`, `ongoing`, `ended`), kombinationer och `400` vid ogiltig kategori eller status.
+  - `postman/card15-view-auction.postman_collection.json` – testar auktionsdetaljer, budhistorik och `404`.
+  
 ## Avgränsning
 
 Sessionsinloggningen följer kursens pedagogiska exempel med `HttpContext.Session`. Lösenord hashats med ASP.NET Cores `PasswordHasher`, och hash returneras aldrig till klienten. Sessioner finns i processens minne, försvinner vid omstart och delas inte mellan instanser. Produktionsläge kräver HTTPS för cookien. Produktionsautentisering, sessionsrotation, CSRF-skydd och inloggningsbegränsning behöver behandlas före verklig användning. 
