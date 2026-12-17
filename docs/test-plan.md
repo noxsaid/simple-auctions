@@ -67,6 +67,7 @@ Från [körning 50145666348](https://github.com/noxsaid/simple-auctions/actions/
 | Många Postman-tester misslyckades efter att ett nytt anrop lagts till | Testet: samlingen slutade inte utloggad | Åtgärdat, den loggar nu ut i slutet |
 | CI stannade innan testerna började (429 från Docker Hub) | Miljön: MySQL-imagen kunde inte laddas ner | Godkänd när vi körde samma commit igen |
 | Att avbryta en auktion gav 500 på en dator | Miljön: den lokala tabellen var gammal och saknade kolumner | Inget fel i koden |
+| Postman-samlingarna för sortering, filtrering och att visa en auktion gav 400 | Testet: samlingarna var inaktuella, eftersom CI inte körde dem | Åtgärdat (PR #28). Körs i CI sedan PR #30, 35 av 35 kontroller godkända |
 | Registrering och inloggning utan body ger 500 | Koden: vi förväntar oss 400 | **Öppen** |
 | Lika höga bud som skickas samtidigt kan alla godkännas | Koden: högsta budet läses innan det nya budet sparas, utan lås | **Öppen**, känd begränsning (avsnitt 5) |
 
@@ -83,7 +84,7 @@ Ett test som aldrig kan bli rött är värdelöst. Därför har vi förstört sa
 2. **Anrop utan body ger 500.** Det borde vara 400. Ingen data ändras.
 3. **Ingen gräns för inloggningsförsök.** 20 felaktiga lösenord i rad gav alla 401, och inget hindrade fler försök. *Förslag:* begränsa antalet försök (rate limiting).
 4. **Registreringen avslöjar om en e-post finns.** Den ger 409 när e-postadressen redan är registrerad.
-5. **Några funktioner saknar API-test i CI.** Att avbryta, sortera, filtrera på status och visa en auktion testas på andra sätt, till exempel med enhetstester och för hand. Det finns ingen Postman-samling för att avbryta. Samlingarna för de andra tre ligger inte i pipelinen och är inaktuella: de skapar auktioner utan de fält som API:et nu kräver. Eftersom CI inte kör dem upptäcktes det först vid en granskning.
+5. **Att avbryta en auktion saknar API-test i CI.** Det testas med enhetstester, ett integrationstest och för hand, men det finns ingen Postman-samling för det.
 6. **Röktestet körs efter driftsättningen.** Det upptäcker fel, men den förra versionen kommer inte tillbaka automatiskt.
 7. **Databasändringar görs för hand.** Om `script.sql` ändras måste någon uppdatera molndatabasen före merge.
 8. **Lint varnar bara.** Den stoppar inte en PR.
