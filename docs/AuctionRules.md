@@ -44,11 +44,17 @@ If a rule changes, update this document first, then the code and the tests.
 | `POST /api/auctions` | Any logged-in user |
 | `GET /api/auctions/{id}/bids` | Everyone |
 | `POST /api/auctions/{id}/bids` | Logged-in user, except the seller |
+| `POST /api/auctions/{id}/cancel` | Admin only |
 
 A request that requires login returns `401` without it.
 
-**Admin:** users have an `is_admin` field (default `false`), but no action requires admin yet.
+**Admin:** users have an `is_admin` field (default `false`). Only an admin may cancel an auction: `POST /api/auctions/{id}/cancel`.
 
+- Not logged in returns `401`, and a logged-in user who is not admin returns `403`.
+- An auction that does not exist returns `404`.
+- An auction that has ended or is already cancelled returns `409`. Success returns `200`.
+- A cancelled auction keeps its bids and stays in `GET /api/auctions` with `isCancelled: true`, but it is not in `GET /api/auctions/active`.
+- New bids on a cancelled auction return `400`, and it never has a winner.
 ## 4. Creating an auction
 
 The seller is always the logged-in user.
