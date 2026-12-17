@@ -131,3 +131,18 @@ Current observations
 - The cancel endpoint is not implemented yet.
 - The users table/model has an is_admin property.
 - The auctions schema still needs a cancellation status field.
+
+## Manual API test results
+
+**Date:** 2026-12-17  
+**Environment:** Local API in development; Postman; test database  
+**Endpoint:** `POST /api/auctions/{2}/cancel`
+
+| Test | Setup and request | Expected | Actual | Result |
+|---|---|---:|---:|---|
+| Logged-out user attempts cancellation | Sent `DELETE /api/auth/login`, then posted to `/api/auctions/{auctionId}/cancel` | 401 Unauthorized | 401 Unauthorized | Pass |
+| Normal user attempts cancellation | Logged in as `bidder@example.test`, then posted to `/api/auctions/{auctionId}/cancel` | 403 Forbidden | 403 Forbidden | Pass |
+| Admin cancels nonexistent auction | Logged in as `bidder1@example.test`, then posted to `/api/auctions/99999/cancel` | 404 Not Found | 404 Not Found | Pass |
+| Admin cancels ended auction | Created a new auction, changed its `end_time` to a past time in the test database, then posted to `/api/auctions/{2}/cancel` as admin | 409 Conflict | 409 Conflict | Pass |
+
+**Summary:** All four manual cancellation checks returned the expected status codes.
