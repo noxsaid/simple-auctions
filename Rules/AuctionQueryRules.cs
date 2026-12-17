@@ -6,6 +6,7 @@ namespace SimpleAuctions.Rules;
 public record ActiveAuctionSummary(
 int Id,
 string Name,
+decimal StartPrice,
 DateTimeOffset EndTime,
 int SellerId,
 bool Ended,
@@ -46,7 +47,7 @@ public static class AuctionQueryRules
 
         //Filter out ended auctions and build summaries.
         var activeAuctions = auctions
-        .Where(a => a.EndTime > now)
+        .Where(a => a.StartTime <= now && a.EndTime > now)
         .Select(a =>
         {
             bidsByAuction.TryGetValue(a.Id, out var auctionBids);
@@ -57,6 +58,7 @@ public static class AuctionQueryRules
             return new ActiveAuctionSummary(
 a.Id,
 a.Name,
+a.StartPrice,
 a.EndTime,
 a.SellerId,
 false,
@@ -71,11 +73,11 @@ auctionBids?.Count ?? 0
         var sorted = normalizedSort.ToLowerInvariant() switch
         {
             "priceasc" => activeAuctions
-            .OrderBy(a => a.CurrentPrice ?? 0m)
+            .OrderBy(a => a.CurrentPrice ?? a.StartPrice)
             .ThenBy(a => a.EndTime),
 
             "pricedesc" => activeAuctions
-            .OrderByDescending(a => a.CurrentPrice ?? 0m)
+            .OrderByDescending(a => a.CurrentPrice ?? a.StartPrice)
             .ThenBy(a => a.EndTime),
 
             "newest" => activeAuctions
@@ -93,5 +95,5 @@ auctionBids?.Count ?? 0
     sort.Equals("endingSoon", StringComparison.OrdinalIgnoreCase) ||
     sort.Equals("priceAsc", StringComparison.OrdinalIgnoreCase) ||
     sort.Equals("priceDesc", StringComparison.OrdinalIgnoreCase) ||
-    sort.Equals("newest", StringComparison.OrdinalIgnoreCase);
+    sort.Equals("newest", StringComparison.OrdinalIgnoreCase); 
 }
