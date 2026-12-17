@@ -33,7 +33,7 @@ public class AuctionEndpointsTests
 
         // makes sure the body result is a list of cars 
         var body = Assert.IsAssignableFrom<IValueHttpResult>(result);
-        var returnedCars = Assert.IsType<List<Auction>>(body.Value);
+        var returnedCars = Assert.IsType<List<FilteredAuction>>(body.Value);
 
         // makes sure the car and name are correct
         Assert.Single(returnedCars);
@@ -191,7 +191,7 @@ public class AuctionEndpointsTests
         Assert.Equal(StatusCodes.Status200OK, status.StatusCode);
 
         var body = Assert.IsAssignableFrom<IValueHttpResult>(result);
-        var returnedCars = Assert.IsType<List<Auction>>(body.Value);
+        var returnedCars = Assert.IsType<List<FilteredAuction>>(body.Value);
         Assert.Single(returnedCars);
         Assert.Equal("Manual", returnedCars[0].Category);
     }
