@@ -59,7 +59,7 @@ Jobbnamnen `Unit tests` och `API tests` är oförändrade, eftersom de är oblig
 
 - **Integrationstester redan på PR till dev.** Matrisen säger "vid behov". Vi kör dem på varje PR eftersom de tar under en sekund och MySQL-containern ändå startas för API-testerna. Felen hittas då före merge i stället för efter.
 - **Lint som blockerande check.** Lint-jobbet varnar men stoppar inte PR:er. Vi kontrollerade de öppna branscherna lokalt: `feature/bidding` har 43 formateringsfel, `post-auctions` 16 och `Ramez` 11, och dev har 4 kvar i `AuctionEndpoints.cs`. Om lint blockerade nu skulle alla deras PR:er bli röda på deadlinedagen. Vi formaterade inte `AuctionEndpoints.cs` själva, eftersom `Ramez` och `post-auctions` ändrar den filen och det skulle ge mergekonflikter.
-- **Testmiljö, driftsättning och röktest.** Vi har ingen hosting för API:et, så det finns inget att driftsätta artefakten till eller röktesta mot. Det finns därför ingen trigger på push till main heller. När en miljö finns kan `GET /` (som svarar `Simple Auctions API`) användas som röktest efter driftsättning.
+- **Testmiljö, driftsättning och röktest.** API:et är nu driftsatt på Render från `dev` (`https://simple-auctions-p6ov.onrender.com`), men ett automatiskt röktest saknas fortfarande.
 - **`AuctionRepositoryTests` i CI: åtgärdat i PR #12.** Alla repository-tester (Auction, Bid, User) läser nu `TEST_DB_CONNECTION` och körs i CI mot MySQL (8 tester). De tömmer tabeller, så de ligger i samma xUnit-collection och körs aldrig parallellt. Steget körs innan API:et startas, så Newman påverkas inte.
 
 ## Teknisk skuld från revideringen
@@ -68,4 +68,4 @@ Jobbnamnen `Unit tests` och `API tests` är oförändrade, eftersom de är oblig
 |---|---|---|
 | Gamla formateringsfel, lint blockerar inte | Kvalitetsskuld (passiv) | Alla kör `dotnet format` innan PR. När branscherna är mergade: ta bort `continue-on-error` så lint blockerar |
 | `AuctionRepositoryTests` utanför CI, hårdkodat lösenord | Testskuld (aktiv) | Åtgärdad (PR #12) |
-| Ingen driftsättning eller röktest | Designskuld (aktiv) | Välj hosting, driftsätt artefakten från dev och röktesta `GET /` |
+| Inget automatiskt röktest | Designskuld (aktiv) | Lägg till röktest mot driftsatt API (`https://simple-auctions-p6ov.onrender.com`, driftsättning från `dev` är klar) |

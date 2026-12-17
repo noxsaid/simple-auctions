@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using SimpleAuctions.DTOs;
 using SimpleAuctions.Models;
 using SimpleAuctions.Repositories;
+using SimpleAuctions.Rules;
 
 namespace SimpleAuctions.Endpoints;
 
@@ -13,29 +14,40 @@ public static class AuctionEndpoints
 
         group.MapGet("", GetAllAuctions);
 
-        // Session read stays in the lambda so GetMyAuctions can be unit tested.
-        group.MapGet("/myauction", async (
-            HttpContext context,
-            IAuctionRepository auctions,
-            BidRepository bids) =>
-            await GetMyAuctions(
-                context.Session.GetInt32("UserId"),
-                auctions,
-                bids));
+        //Lists active auctions with optional sorting
+        group.MapGet("/active", async (string? sort, IAuctionRepository auctions, BidRepository bids) =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            var allAuctions = await auctions.GetAll();
+            var allBids = new List<Bid>();
 
-        group.MapGet("/{id:int}", async (
-            int id,
-            IAuctionRepository auctions,
-            BidRepository bids) =>
+            foreach (var auction in allAuctions)
+            {
+                if (auction.StartTime <= now && auction.EndTime > now)
+                {
+                    var auctionBids = await bids.GetByAuction(auction.Id);
+                    allBids.AddRange(auctionBids);
+                }
+            }
+
+            var result = AuctionQueryRules.GetActiveAuctions(allAuctions, allBids, sort, now);
+            if (result.Error is not null)
+                return Results.BadRequest(new { message = result.Error });
+
+            return Results.Ok(result.Auctions);
+        });
+
+        // Session read stays in the lambda so GetMyAuctions can be called without mocking HttpContext.
+        group.MapGet("/myauction", async (HttpContext context, IAuctionRepository auctions, BidRepository bids) =>
+        await GetMyAuctions(context.Session.GetInt32("UserId"), auctions, bids));
+
+        group.MapGet("/{id:int}", async (int id, IAuctionRepository auctions, BidRepository bids) =>
         {
             var auction = await auctions.GetById(id);
-            if (auction is null)
-                return Results.NotFound();
+            if (auction is null) return Results.NotFound();
 
-            var history = await bids.GetByAuction(id);
-            bool ended = DateTimeOffset.UtcNow >= auction.EndTime;
-            var highest = history.FirstOrDefault();
-
+            var history = await bids.GetByAuction(id); // fetches all bids for this auction
+            var evaluation = AuctionResultRules.Evaluate(auction, history, DateTimeOffset.UtcNow); // Evaluates status, price and winner.
             return Results.Ok(new
             {
                 auction.Id,
@@ -47,12 +59,13 @@ public static class AuctionEndpoints
                 auction.EndTime,
                 auction.SellerId,
                 auction.IsCancelled,
-                ended,
-                currentPrice = highest?.Amount,
-                winnerId = auction.IsCancelled || !ended
+                evaluation.Ended,
+                evaluation.Status,
+                evaluation.CurrentPrice,
+                winnerId = auction.IsCancelled
                     ? null
-                    : highest?.BuyerId,
-                bids = history
+                    : evaluation.WinnerId,
+                evaluation.Bids
             });
         });
 
@@ -105,21 +118,30 @@ public static class AuctionEndpoints
 
     public static async Task<IResult> GetAllAuctions(
         IAuctionRepository repository,
-        string? category = null)
+        string? category = null,
+        string? status = null)
     {
-        if (string.IsNullOrWhiteSpace(category))
-            return Results.Ok(await repository.GetAll());
-
-        string? normalized = CategoryNormalized(category);
-        if (normalized is null)
+        string? normalized = null;
+        if (!string.IsNullOrWhiteSpace(category))
         {
-            return Results.BadRequest(new
+            normalized = CategoryNormalized(category);
+            if (normalized is null)
             {
-                message = "Category needs to be Automatic or Manual"
-            });
+                return Results.BadRequest(new { message = "Category needs to be Automatic or Manual" });
+            }
         }
 
-        return Results.Ok(await repository.GetByCategory(normalized));
+        var auctions = normalized is null
+            ? await repository.GetAll()
+            : await repository.GetByCategory(normalized);
+
+        var result = AuctionFilterRules.Filter(auctions, normalized, status, DateTimeOffset.UtcNow);
+        if (result.Error is not null)
+        {
+            return Results.BadRequest(new { message = result.Error });
+        }
+
+        return Results.Ok(result.Auctions);
     }
 
     public static async Task<IResult> CreateAuction(
