@@ -203,4 +203,20 @@ public class AuctionQueryRulesTests
         Assert.Null(result.Error);
         Assert.Equal([2, 1], result.Auctions!.Select(a => a.Id));
     }
+
+    [Fact]
+    public void GetActiveAuctions_ExcludesCancelledAuctions()
+    {
+        var auctions = new List<Auction>
+        {
+            new(1, "Active", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(2), 1),
+            new(2, "Cancelled", "Test description", 10000m, "Manual", Now.AddHours(-1), Now.AddHours(2), 1, IsCancelled: true)
+        };
+
+        var result = AuctionQueryRules.GetActiveAuctions(auctions, [], sort: null, Now);
+
+        Assert.Null(result.Error);
+        var returned = Assert.Single(result.Auctions!);
+        Assert.Equal(1, returned.Id);
+    }
 }

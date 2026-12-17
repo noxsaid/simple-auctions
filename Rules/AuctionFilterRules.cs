@@ -11,6 +11,7 @@ string Category,
 DateTimeOffset StartTime,
 DateTimeOffset EndTime,
 int SellerId,
+bool IsCancelled,
 bool Ended,
 string Status);
 
@@ -70,6 +71,7 @@ DateTimeOffset now)
                 a.StartTime,
                 a.EndTime,
                 a.SellerId,
+                a.IsCancelled,
                 ended,
                 auctionStatus);
         })

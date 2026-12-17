@@ -196,4 +196,20 @@ public class AuctionResultRulesTests
         Assert.Null(result.CurrentPrice);
         Assert.Null(result.WinnerId);
     }
+
+    [Fact]
+    public void CancelledAuction_WithValidBids_NeverHasWinner()
+    {
+        var auction = CreateCarAuction() with { IsCancelled = true };
+        var bids = new List<Bid>
+        {
+            new(1, 50000m, EndTime.AddHours(-2), BuyerId: 2, AuctionId: auction.Id)
+        };
+
+        var result = AuctionResultRules.Evaluate(auction, bids, EndTime.AddMinutes(1));
+
+        Assert.True(result.Ended);
+        Assert.Null(result.WinnerId);
+        Assert.Equal(50000m, result.CurrentPrice);
+    }
 }

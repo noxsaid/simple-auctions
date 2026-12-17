@@ -62,9 +62,7 @@ public static class AuctionEndpoints
                 evaluation.Ended,
                 evaluation.Status,
                 evaluation.CurrentPrice,
-                winnerId = auction.IsCancelled
-                    ? null
-                    : evaluation.WinnerId,
+                winnerId = evaluation.WinnerId,
                 evaluation.Bids
             });
         });

@@ -47,7 +47,7 @@ public static class AuctionQueryRules
 
         //Filter out ended auctions and build summaries.
         var activeAuctions = auctions
-        .Where(a => a.StartTime <= now && a.EndTime > now)
+        .Where(a => !a.IsCancelled && a.StartTime <= now && a.EndTime > now)
         .Select(a =>
         {
             bidsByAuction.TryGetValue(a.Id, out var auctionBids);
