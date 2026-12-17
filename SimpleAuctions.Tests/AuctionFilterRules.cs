@@ -11,21 +11,22 @@ public class AuctionFilterRulesTests
     // Sampleauctions across two categories (SUV, Sedan) and both statuses (ongoig, ended).
     private static List<Auction> SampleAuctions() =>
     [
-        new(1, "Volvo XC60", "Test description", 10000m, "SUV", Now.AddDays(-2), Now.AddDays(2), 10),
-        new(2, "BMW M3", "Test description", 10000m, "Sedan", Now.AddDays(-2), Now.AddDays(3), 10),
-        new(3, "Audi Q7", "Test description", 10000m, "SUV", Now.AddDays(-3), Now.AddDays(-1), 11),
-        new(4, "Saab 9-5", "Test description", 10000m, "Sedan", Now.AddDays(-3), Now.AddHours(-2), 12)
+        new(1, "Volvo XC60", "Test description", 10000m, "Automatic", Now.AddDays(-2), Now.AddDays(2), 10),
+        new(2, "BMW M3", "Test description", 10000m, "Manual", Now.AddDays(-2), Now.AddDays(3), 10),
+        new(3, "Audi Q7", "Test description", 10000m, "Automatic", Now.AddDays(-3), Now.AddDays(-1), 11),
+        new(4, "Saab 9-5", "Test description", 10000m, "Manual", Now.AddDays(-3), Now.AddHours(-2), 12),
+        new(5, "Volvo V90", "Test description", 10000m, "Automatic", Now.AddDays(1), Now.AddDays(5), 13)
     ];
 
     //Test 1: Filtering by category only should return both ongoing and ended matches, ignoring case
     [Fact]
     public void Filter_ByCategoryOnly_ReturnsMatchingAuctionsCaseInsensitive()
     {
-        var result = AuctionFilterRules.Filter(SampleAuctions(), "suv", null, Now);
+        var result = AuctionFilterRules.Filter(SampleAuctions(), "automatic", null, Now);
 
         Assert.Null(result.Error);
         Assert.NotNull(result.Auctions);
-        Assert.Equal([1, 3], result.Auctions.Select(a => a.Id));
+        Assert.Equal([1, 3, 5], result.Auctions.Select(a => a.Id));
     }
 
     //Test 2: Filtering by status "ongoing" should only return auctions that have not ended
@@ -56,7 +57,7 @@ public class AuctionFilterRulesTests
     [Fact]
     public void Filter_ByCategoryAndStatus_ReturnsOnlyAuctionsMatchingBoth()
     {
-        var result = AuctionFilterRules.Filter(SampleAuctions(), "SUV", "ongoing", Now);
+        var result = AuctionFilterRules.Filter(SampleAuctions(), "Automatic", "ongoing", Now);
 
         Assert.Null(result.Error);
         Assert.NotNull(result.Auctions);
@@ -69,7 +70,7 @@ public class AuctionFilterRulesTests
     [Fact]
     public void Filter_WhenNothingMatches_ReturnEmptyList()
     {
-        var result = AuctionFilterRules.Filter(SampleAuctions(), "Truck", "ongoing", Now);
+        var result = AuctionFilterRules.Filter(SampleAuctions(), "Manual", "not_started", Now);
 
         Assert.Null(result.Error);
         Assert.NotNull(result.Auctions);
@@ -84,5 +85,27 @@ public class AuctionFilterRulesTests
 
         Assert.NotNull(result.Error);
         Assert.Null(result.Auctions);
+    }
+
+    [Fact]
+    public void Filter_WithInvalidCategory_ReturnsError()
+    {
+        var result = AuctionFilterRules.Filter(SampleAuctions(), "Electric", null, Now);
+
+        Assert.NotNull(result.Error);
+        Assert.Null(result.Auctions);
+    }
+
+    [Fact]
+    public void Filter_ByStatusNotStarted_ReturnsOnlyNotStartedAuctions()
+    {
+        var result = AuctionFilterRules.Filter(SampleAuctions(), null, "not_started", Now);
+
+        Assert.Null(result.Error);
+        Assert.NotNull(result.Auctions);
+        var single = Assert.Single(result.Auctions);
+        Assert.Equal(5, single.Id);
+        Assert.False(single.Ended);
+        Assert.Equal("not_started", single.Status);
     }
 }
