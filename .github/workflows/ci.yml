@@ -217,6 +217,16 @@ jobs:
       - name: Run Postman collection (bids)
         run: newman run postman/bids.postman_collection.json
 
+      - name: Run Postman collection (card 13, active auctions)
+        run: newman run postman/card13-list-active-auctions.postman_collection.json
+
+      - name: Run Postman collection (card 14, filter auctions)
+        run: newman run postman/card14-filter-auctions.postman_collection.json
+
+      - name: Run Postman collection (card 15, view auction)
+        run: newman run postman/card15-view-auction.postman_collection.json
+
+
       - name: Show API log if something failed
         if: failure()
         run: cat api.log
