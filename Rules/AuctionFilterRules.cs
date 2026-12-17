@@ -5,9 +5,12 @@ namespace SimpleAuctions.Rules;
 public record FilteredAuction(
 int Id,
 string Name,
+string Description,
+decimal StartPrice,
+string Category,
+DateTimeOffset StartTime,
 DateTimeOffset EndTime,
 int SellerId,
-string Category,
 bool Ended,
 string Status);
 
@@ -26,23 +29,52 @@ DateTimeOffset now)
         if (!string.IsNullOrWhiteSpace(status))
         {
             normalizedStatus = status.Trim().ToLowerInvariant();
-            if (normalizedStatus is not ("ongoing" or "ended"))
+            if (normalizedStatus is not ("not_started" or "ongoing" or "ended"))
             {
-                return new AuctionFilterResult("Invalid status parameter. Allowed values: ongoing, ended", null);
+                return new AuctionFilterResult("Invalid status parameter. Allowed values: not_started, ongoing, ended", null);
             }
         }
 
-        string? trimmedCategory = string.IsNullOrWhiteSpace(category) ? null : category.Trim();
+        string? normalizedCategory = null;
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            string trimmed = category.Trim();
+            if (trimmed.Equals("Automatic", StringComparison.OrdinalIgnoreCase))
+            {
+                normalizedCategory = "Automatic";
+            }
+            else if (trimmed.Equals("Manual", StringComparison.OrdinalIgnoreCase))
+            {
+                normalizedCategory = "Manual";
+            }
+            else
+            {
+                return new AuctionFilterResult("Category needs to be Automatic or Manual", null);
+            }
+        }
 
         //Project auctions with calculated status, apply category/status filters
         var filtered = auctions
         .Select(a =>
         {
             bool ended = a.EndTime <= now;
-            return new FilteredAuction(a.Id, a.Name, a.EndTime, a.SellerId, a.Category, ended, ended ? "ended" : "ongoing");
+            string auctionStatus = now < a.StartTime
+                ? "not_started"
+                : ended ? "ended" : "ongoing";
+            return new FilteredAuction(
+                a.Id,
+                a.Name,
+                a.Description,
+                a.StartPrice,
+                a.Category,
+                a.StartTime,
+                a.EndTime,
+                a.SellerId,
+                ended,
+                auctionStatus);
         })
-        .Where(a => trimmedCategory is null ||
-        string.Equals(a.Category, trimmedCategory, StringComparison.OrdinalIgnoreCase))
+        .Where(a => normalizedCategory is null ||
+        string.Equals(a.Category, normalizedCategory, StringComparison.OrdinalIgnoreCase))
         .Where(a => normalizedStatus is null || a.Status == normalizedStatus)
         .OrderBy(a => a.Id)
         .ToList();
