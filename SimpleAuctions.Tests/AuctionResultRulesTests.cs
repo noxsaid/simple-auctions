@@ -182,4 +182,18 @@ public class AuctionResultRulesTests
         Assert.Equal(56000m, result.CurrentPrice);
         Assert.Equal(2, result.WinnerId);
     }
+
+    [Fact]
+    public void NotStartedAuction_BeforeStartTime_ReturnsNotStartedStatus()
+    {
+        var auction = CreateCarAuction();
+        var now = auction.StartTime.AddHours(-1);
+
+        var result = AuctionResultRules.Evaluate(auction, [], now);
+
+        Assert.False(result.Ended);
+        Assert.Equal("not_started", result.Status);
+        Assert.Null(result.CurrentPrice);
+        Assert.Null(result.WinnerId);
+    }
 }
