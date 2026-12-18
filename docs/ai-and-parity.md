@@ -47,7 +47,7 @@ Ahmad använde Claude för att ta fram texten till testplanen, de senaste auktio
 
 **Talha** har använt AI främst för struktur, förklaringar och granskning av kod och tester. Talha kontrollerade förslagen genom att köra testerna, få tester att misslyckas med flit och granska resultatet.
 
-**Rojvan** hade inte svarat på frågan om AI-användning när dokumentet skrevs.
+**Rojvan** har använt AI för att skriva en del av koden, förklara saker och hitta fel. Rojvan kontrollerade resultatet genom att själv testa det i Postman.
 
 ## 6. Så håller vi underlagen samstämmiga
 
