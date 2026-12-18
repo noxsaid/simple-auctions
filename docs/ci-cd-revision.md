@@ -48,7 +48,8 @@ Våra rulesets på `dev` och `main` kräver fyra gröna checks: `Unit tests`, `A
 
 | Jobb | PR till dev | Push till dev | PR dev → main | Push till main |
 |---|---|---|---|---|
-| Hemlighetsskanning, NuGet-audit, CodeQL | ✓ | ✓ | ✓ (krävs) | — || Kompilering och enhetstester | ✓ | ✓ | ✓ (krävs) | — |
+| Hemlighetsskanning, NuGet-audit, CodeQL | ✓ | ✓ | ✓ (krävs) | — |
+| Kompilering och enhetstester | ✓ | ✓ | ✓ (krävs) | — |
 | Integrationstester mot testdatabas | ✓ | ✓ | ✓ (krävs) | — |
 | API-tester med Newman | ✓ | ✓ | ✓ (krävs) | — |
 | Formatering och lint | ✓ (varnar, blockerar inte) | — | ✓ (varnar) | — |

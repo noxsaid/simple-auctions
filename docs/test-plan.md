@@ -2,7 +2,7 @@
 
 Den här planen beskriver vad vi testar i Simple Auctions, varför vi testar det och vad vi har hittat. Reglerna vi testar mot finns i `docs/AuctionRules.md`. Pipelinen beskrivs i `docs/ci-cd-revision.md`.
 
-Senast uppdaterad: 2026-12-17
+Senast uppdaterad: 2026-12-18
 
 ## 1. Vad vi verifierar och vilka risker vi prioriterar
 
@@ -13,7 +13,7 @@ Senast uppdaterad: 2026-12-17
 | 3 | Någon gör något som den inte får göra, till exempel avbryter en auktion utan att vara admin | En enda användare kan förstöra en auktion för alla | Enhetstester, manuella tester och API-tester av 401 och 403, både för att avbryta en auktion och för inloggning och utloggning |
 | 4 | Lösenord eller anslutningsuppgifter läcker | Konton och data kan bli stulna | Lösenord sparas som hashar, hemligheter ligger utanför koden och Gitleaks körs i CI |
 | 5 | Den driftsatta versionen fungerar inte efter en deploy | Ingen kan använda tjänsten | Röktestet kontrollerar `/health` och `/api/auctions` efter varje deploy |
-| 6 | Listor, sortering eller filter visar fel auktioner | Förvirrande, men ingen data förstörs | Enhetstester och manuella tester |
+| 6 | Listor, sortering eller filter visar fel auktioner | Förvirrande, men ingen data förstörs | Enhetstester, API-tester och manuella tester |
 
 Risk 1–3 kommer först eftersom de påverkar vem som vinner och vem som får göra vad.
 
