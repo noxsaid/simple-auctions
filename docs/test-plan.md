@@ -97,3 +97,4 @@ Ett test som aldrig kan bli rött är värdelöst. Därför har vi förstört sa
 6. **Röktestet körs efter driftsättningen.** Det upptäcker fel, men den förra versionen kommer inte tillbaka automatiskt.
 7. **Databasändringar görs för hand.** Om `script.sql` ändras måste någon uppdatera molndatabasen före merge.
 8. **Lint varnar bara.** Den stoppar inte en PR.
+9. **`GET /api/users/me/bids` saknar API-test.** Databasfrågan testas med ett integrationstest, och åtkomstreglerna har testats manuellt. Inget automatiskt test anropar själva endpointen.
