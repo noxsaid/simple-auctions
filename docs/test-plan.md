@@ -30,6 +30,11 @@ Risk 1–3 kommer först eftersom de påverkar vem som vinner och vem som får g
 
 De flesta av våra tester är enhetstester, eftersom de är snabba och visar exakt vilken regel som är trasig. Integrationstesterna och API-testerna är färre, eftersom de är långsammare.
 
+**Testtekniker.** Vi använder ekvivalensklasser och gränsvärden för att välja testdata:
+
+- **Ekvivalensklasser:** `Automatic` och `Manual` är giltiga kategorier. Alla andra värden är ogiltiga, så det räcker att testa några av dem, till exempel `Electric`.
+- **Gränsvärden:** 64 och 65 tecken före `@`, 128 och 129 tecken i lösenordet, ett första bud på startpriset och ett under det, och ett bud exakt vid `endTime`.
+
 ## 3. Testdata och testmiljö
 
 | Miljö | Databas | Används till |
@@ -65,7 +70,8 @@ Från [körning 50186845961](https://github.com/noxsaid/simple-auctions/actions/
 | Inloggning gav 500 när det sparade lösenordet inte var en giltig hash | Koden och gammal testdata | Åtgärdat, ger 401, med enhetstest |
 | En auktion som inte hade börjat visades som `ongoing` | Koden: bara sluttiden kontrollerades | Åtgärdat före merge (PR #21), med enhetstester |
 | Registrering gav 400 i stället för 201 i CI | Testdata: en ogiltig e-post låg kvar i Postman-anropet | Åtgärdat |
-| Många Postman-tester misslyckades efter att ett nytt anrop lagts till | Testet: samlingen slutade inte utloggad | Åtgärdat, den loggar nu ut i slutet |
+| 13 Postman-kontroller misslyckades samtidigt, med 500 efter ungefär fyra sekunder | Miljön: MySQL-containern hade stannat | Åtgärdat, alla gröna när databasen startades igen |
+| Postman-samlingen slutade inloggad, vilket kunde påverka nästa samling | Testet: utloggning saknades i slutet. Upptäcktes i en granskning | Åtgärdat, den loggar nu ut i slutet |
 | CI stannade innan testerna började (429 från Docker Hub) | Miljön: MySQL-imagen kunde inte laddas ner | Godkänd när vi körde samma commit igen |
 | Att avbryta en auktion gav 500 på en dator | Miljön: den lokala tabellen var gammal och saknade kolumner | Inget fel i koden |
 | Postman-samlingarna för sortering, filtrering och att visa en auktion gav 400 | Testet: samlingarna var inaktuella, eftersom CI inte körde dem | Åtgärdat (PR #28). Körs i CI sedan PR #30, 35 av 35 kontroller godkända |
