@@ -47,7 +47,7 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | Tabell | Kolumner |
 | --- | --- |
 | users | id, email (unik), password_hash, is_admin (standard 0) |
-| auctions | id, name, description, start_price, category, start_time, end_time, seller_id |
+| auctions | id, name, description, start_price, category, start_time, end_time, seller_id, is_cancelled (standard 0) |
 | bids | id, amount, time, buyer_id, auction_id |
 
 - Auktioner har en starttid (`startTime`) och sluttid (`endTime`) och kan därför skapas som ej påbörjade (`not_started`) eller direkt pågående (`ongoing`).
@@ -228,6 +228,32 @@ dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~AuctionIntegration
   - `postman/card13-list-active-auctions.postman_collection.json` – testar listning av aktiva auktioner, sortering (`endingSoon`, `priceAsc`, `priceDesc`, `newest`) och `400` vid ogiltig sortering.
   - `postman/card14-filter-auctions.postman_collection.json` – testar filtrering på `category` (`Automatic`/`Manual`), `status` (`not_started`, `ongoing`, `ended`), kombinationer och `400` vid ogiltig kategori eller status.
   - `postman/card15-view-auction.postman_collection.json` – testar auktionsdetaljer, budhistorik och `404`.
+
+## Testdatabas och alla tester
+
+Integrationstesterna raderar alla användare, auktioner och bud. Använd därför en egen testdatabas, **aldrig** den vanliga databasen eller molndatabasen.
+
+1. Öppna `Database/script.sql` i din SQL-klient. Byt `simple_auctions` till `simple_auctions_test` på raderna `CREATE DATABASE` och `USE`, och kör skriptet. Spara inte ändringen i filen.
+2. Ge databaskontot rättigheter, med ett administratörskonto:
+
+```sql
+GRANT SELECT, INSERT, UPDATE, DELETE ON simple_auctions_test.* TO 'auctionuser'@'localhost';
+```
+
+3. Sätt anslutningen i PowerShell och kör testerna i samma fönster:
+
+```powershell
+$env:TEST_DB_CONNECTION = "Server=localhost;Port=3306;Database=simple_auctions_test;User ID=auctionuser;Password=byt-till-eget-losenord;"
+dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~RepositoryTests"
+```
+
+Enhetstesterna behöver ingen databas:
+
+```powershell
+dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName!~RepositoryTests"
+```
+
+`postman/admin-cancel-auction.postman_collection.json` kräver att `ci.admin@example.test` är registrerad och har `is_admin = TRUE` i den lokala databasen.
   
 ## Avgränsning
 
