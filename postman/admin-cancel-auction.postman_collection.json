@@ -1,0 +1,355 @@
+{
+    "info": {
+        "name": "Admin - Cancel Auction",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "1. Register seller",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.environment.set(\"caSellerEmail\", \"ca.seller.\" + Date.now() + \"@example.test\");"
+                        ]
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Seller registered (201)\", function () {",
+                            "    pm.response.to.have.status(201);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "http://localhost:5000/api/users",
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"email\": \"{{caSellerEmail}}\",\n  \"password\": \"DemoPassword123!\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "name": "2. Login seller",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Seller logged in (200)\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "http://localhost:5000/api/auth/login",
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"email\": \"{{caSellerEmail}}\",\n  \"password\": \"DemoPassword123!\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "name": "3. Create ongoing auction",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Auction created (201)\", function () {",
+                            "    pm.response.to.have.status(201);",
+                            "    pm.environment.set(\"caAuctionId\", pm.response.json().id);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions",
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"name\": \"Volvo V70 D5\",\n  \"description\": \"Auction that the admin will cancel\",\n  \"startPrice\": 40000,\n  \"category\": \"Manual\",\n  \"startTime\": \"2025-01-01T12:00:00Z\",\n  \"endTime\": \"2030-01-01T12:00:00Z\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "name": "4. GET /active includes the new auction",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Ongoing auction is in the active list before it is cancelled\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "    const ids = pm.response.json().map(a => a.id);",
+                            "    pm.expect(ids).to.include(pm.environment.get(\"caAuctionId\"));",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions/active"
+            }
+        },
+        {
+            "name": "5. Cancel as normal user returns 403",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Normal user (even the seller) is denied with 403 Forbidden\", function () {",
+                            "    pm.response.to.have.status(403);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions/{{caAuctionId}}/cancel"
+            }
+        },
+        {
+            "name": "6. Logout seller",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Logout returns 204\", function () {",
+                            "    pm.response.to.have.status(204);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "http://localhost:5000/api/auth/login"
+            }
+        },
+        {
+            "name": "7. Cancel when logged out returns 401",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Logged out user gets 401 Unauthorized\", function () {",
+                            "    pm.response.to.have.status(401);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions/{{caAuctionId}}/cancel"
+            }
+        },
+        {
+            "name": "8. Login admin",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Admin logged in (200)\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "http://localhost:5000/api/auth/login",
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"email\": \"ci.admin@example.test\",\n  \"password\": \"DemoPassword123!\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                }
+            }
+        },
+        {
+            "name": "9. Cancel non-existent auction returns 404",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Admin gets 404 for an auction that does not exist\", function () {",
+                            "    pm.response.to.have.status(404);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions/999999/cancel"
+            }
+        },
+        {
+            "name": "10. Admin cancels ongoing auction",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Admin is allowed and gets 200 OK\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions/{{caAuctionId}}/cancel"
+            }
+        },
+        {
+            "name": "11. GET /active no longer includes the cancelled auction",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Cancelled auction is not in the active list\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "    const ids = pm.response.json().map(a => a.id);",
+                            "    pm.expect(ids).to.not.include(pm.environment.get(\"caAuctionId\"));",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions/active"
+            }
+        },
+        {
+            "name": "12. GET cancelled auction",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Auction is marked as cancelled and has no winner\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "    const data = pm.response.json();",
+                            "    pm.expect(data.isCancelled).to.eql(true);",
+                            "    pm.expect(data.winnerId).to.eql(null);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions/{{caAuctionId}}"
+            }
+        },
+        {
+            "name": "13. Cancel again returns 409",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Cancelling twice gives 409 Conflict\", function () {",
+                            "    pm.response.to.have.status(409);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions/{{caAuctionId}}/cancel"
+            }
+        },
+        {
+            "name": "14. Logout admin",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Logout returns 204\", function () {",
+                            "    pm.response.to.have.status(204);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "http://localhost:5000/api/auth/login"
+            }
+        }
+    ]
+}

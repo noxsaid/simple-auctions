@@ -10,7 +10,7 @@ Senast uppdaterad: 2026-12-17
 | --- | --- | --- | --- |
 | 1 | Fel person vinner, eller någon vinner en avbruten auktion | Resultatet är hela poängen med en auktion | Enhetstester för vinnarreglerna, integrationstester med riktiga bud i MySQL |
 | 2 | Ett ogiltigt bud godkänns: för lågt, för sent eller från säljaren | Priset och vinnaren blir orättvisa | Enhetstester för budreglerna, integrationstester som kontrollerar att inget sparas, API-tester |
-| 3 | Någon gör något som den inte får göra, till exempel avbryter en auktion utan att vara admin | En enda användare kan förstöra en auktion för alla | Enhetstester och manuella tester av 401 och 403, API-tester för inloggning och utloggning |
+| 3 | Någon gör något som den inte får göra, till exempel avbryter en auktion utan att vara admin | En enda användare kan förstöra en auktion för alla | Enhetstester, manuella tester och API-tester av 401 och 403, både för att avbryta en auktion och för inloggning och utloggning |
 | 4 | Lösenord eller anslutningsuppgifter läcker | Konton och data kan bli stulna | Lösenord sparas som hashar, hemligheter ligger utanför koden och Gitleaks körs i CI |
 | 5 | Den driftsatta versionen fungerar inte efter en deploy | Ingen kan använda tjänsten | Röktestet kontrollerar `/health` och `/api/auctions` efter varje deploy |
 | 6 | Listor, sortering eller filter visar fel auktioner | Förvirrande, men ingen data förstörs | Enhetstester och manuella tester |
@@ -43,16 +43,17 @@ De flesta av våra tester är enhetstester, eftersom de är snabba och visar exa
 - Testerna skapar sina egna användare, auktioner och bud. All testdata är påhittad.
 - Tester som använder databasen körs ett i taget, så att de inte stör varandra.
 - Postman-samlingarna börjar och slutar utloggade, så att en samling inte påverkar nästa.
+- Admin kan bara sättas i databasen. Därför skapar CI en testadmin (`ci.admin@example.test`) i sin egen tillfälliga databas innan samlingen för att avbryta auktioner körs. Lokalt sätter man `is_admin = 1` för den användaren i den lokala databasen, aldrig i molndatabasen.
 
 ## 4. Resultat
 
-Från [körning 50145666348](https://github.com/noxsaid/simple-auctions/actions/runs/50145666348) på `dev`, 2026-12-17:
+Från [körning 50186845961](https://github.com/noxsaid/simple-auctions/actions/runs/50186845961) i PR #31, 2026-12-18:
 
 | Test | Resultat |
 | --- | --- |
 | Enhetstester | 78 av 78 godkända |
 | Integrationstester | 22 av 22 godkända |
-| API-tester | 72 av 72 kontroller godkända (25 + 23 + 24) |
+| API-tester | 121 av 121 kontroller godkända i sju samlingar (25 + 23 + 24 + 13 + 12 + 10 + 14) |
 | Säkerhetsskanning och CodeQL | Godkända |
 | Röktest efter deploy | `/health` 200, `/api/auctions` 200 |
 
@@ -68,6 +69,7 @@ Från [körning 50145666348](https://github.com/noxsaid/simple-auctions/actions/
 | CI stannade innan testerna började (429 från Docker Hub) | Miljön: MySQL-imagen kunde inte laddas ner | Godkänd när vi körde samma commit igen |
 | Att avbryta en auktion gav 500 på en dator | Miljön: den lokala tabellen var gammal och saknade kolumner | Inget fel i koden |
 | Postman-samlingarna för sortering, filtrering och att visa en auktion gav 400 | Testet: samlingarna var inaktuella, eftersom CI inte körde dem | Åtgärdat (PR #28). Körs i CI sedan PR #30, 35 av 35 kontroller godkända |
+| Samlingen för att avbryta en auktion hittades inte i CI (`ENOENT`) | Miljön: filen hade fel namn jämfört med steget i `ci.yml` | Åtgärdat i PR #31. Samma körning blev grön, 14 av 14 kontroller |
 | Registrering och inloggning utan body ger 500 | Koden: vi förväntar oss 400 | **Öppen** |
 | Lika höga bud som skickas samtidigt kan alla godkännas | Koden: högsta budet läses innan det nya budet sparas, utan lås | **Öppen**, känd begränsning (avsnitt 5) |
 
@@ -77,6 +79,7 @@ Ett test som aldrig kan bli rött är värdelöst. Därför har vi förstört sa
 
 - **Integrationstest:** vi ändrade `Create_ThenGetByEmail_ReturnsSameUser` så att det sökte efter en annan e-post. Testet blev rött, och sedan ändrade vi tillbaka.
 - **Röktest:** vi tog bort kolumnen `is_cancelled` från en tillfällig databas. `/health` gav fortfarande 200, men `/api/auctions` gav 500. Kontrollen misslyckades alltså som den skulle.
+- **API-test för admin:** vi körde samlingen för att avbryta auktioner utan någon admin i databasen. Fem kontroller blev röda, från admin-inloggningen och framåt. När användaren gjordes till admin blev alla 14 gröna. Testet kontrollerar alltså verkligen admin-regeln.
 
 ## 5. Kända begränsningar och kvarvarande risker
 
@@ -84,7 +87,7 @@ Ett test som aldrig kan bli rött är värdelöst. Därför har vi förstört sa
 2. **Anrop utan body ger 500.** Det borde vara 400. Ingen data ändras.
 3. **Ingen gräns för inloggningsförsök.** 20 felaktiga lösenord i rad gav alla 401, och inget hindrade fler försök. *Förslag:* begränsa antalet försök (rate limiting).
 4. **Registreringen avslöjar om en e-post finns.** Den ger 409 när e-postadressen redan är registrerad.
-5. **Att avbryta en auktion saknar API-test i CI.** Det testas med enhetstester, ett integrationstest och för hand, men det finns ingen Postman-samling för det.
+5. **`/active` saknar test mot en riktig databas.** Sorteringen och att avslutade och avbrutna auktioner filtreras bort testas med enhetstester. Postman-samlingen för kort 13 skapar ingen avslutad auktion, så dess kontroll av `ended: false` kan inte misslyckas. Att en avbruten auktion försvinner från `/active` testas däremot i samlingen för att avbryta auktioner.
 6. **Röktestet körs efter driftsättningen.** Det upptäcker fel, men den förra versionen kommer inte tillbaka automatiskt.
 7. **Databasändringar görs för hand.** Om `script.sql` ändras måste någon uppdatera molndatabasen före merge.
 8. **Lint varnar bara.** Den stoppar inte en PR.

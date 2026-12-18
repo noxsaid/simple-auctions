@@ -227,6 +227,17 @@ jobs:
         run: newman run postman/card15-view-auction.postman_collection.json
 
 
+      - name: Create an admin user for the cancel tests
+        env:
+          MYSQL_PWD: ${{ secrets.CI_MYSQL_ROOT_PASSWORD }}
+        run: |
+          curl -s -o /dev/null -w "register %{http_code}\n" -X POST http://localhost:5000/api/users -H "Content-Type: application/json" -d '{"email":"ci.admin@example.test","password":"DemoPassword123!"}'
+          mysql -h 127.0.0.1 -P 3306 -u root simple_auctions -e "UPDATE users SET is_admin = TRUE WHERE email = 'ci.admin@example.test';"
+
+      - name: Run Postman collection (admin cancels auction)
+        run: newman run postman/admin-cancel-auction.postman_collection.json
+
+
       - name: Show API log if something failed
         if: failure()
         run: cat api.log
