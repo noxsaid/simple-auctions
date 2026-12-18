@@ -1,0 +1,346 @@
+{
+    "info": {
+        "name": "Card 14 - Filter Auctions",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "1. Register seller",
+            "event": [
+                {
+                    "listen": "prerequest",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "const ts = Date.now();",
+                            "pm.environment.set(\"rk14SellerEmail\", \"rk14.seller.\" + ts + \"@example.test\");"
+                        ]
+                    }
+                },
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Seller registered (201)\", function () {",
+                            "    pm.response.to.have.status(201);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"email\": \"{{rk14SellerEmail}}\",\n  \"password\": \"DemoPassword123!\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "http://localhost:5000/api/users"
+            }
+        },
+        {
+            "name": "2. Login seller",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Seller logged in (200)\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"email\": \"{{rk14SellerEmail}}\",\n  \"password\": \"DemoPassword123!\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "http://localhost:5000/api/auth/login"
+            }
+        },
+        {
+            "name": "3. Create Automatic auction",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Automatic auction created (201)\", function () {",
+                            "    pm.response.to.have.status(201);",
+                            "    const data = pm.response.json();",
+                            "    pm.expect(data.category).to.eql(\"Automatic\");",
+                            "    pm.environment.set(\"rk14AutoId\", data.id);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"name\": \"Volvo XC90 Recharge\",\n  \"description\": \"Automatic family SUV\",\n  \"startPrice\": 50000,\n  \"category\": \"Automatic\",\n  \"startTime\": \"2025-01-01T12:00:00Z\",\n  \"endTime\": \"2030-05-01T12:00:00Z\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "http://localhost:5000/api/auctions"
+            }
+        },
+        {
+            "name": "4. Create Manual auction",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Manual auction created (201)\", function () {",
+                            "    pm.response.to.have.status(201);",
+                            "    const data = pm.response.json();",
+                            "    pm.expect(data.category).to.eql(\"Manual\");",
+                            "    pm.environment.set(\"rk14ManualId\", data.id);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"name\": \"Saab 9-5 Aero\",\n  \"description\": \"Manual turbo sedan\",\n  \"startPrice\": 35000,\n  \"category\": \"Manual\",\n  \"startTime\": \"2025-01-01T12:00:00Z\",\n  \"endTime\": \"2030-06-01T12:00:00Z\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": "http://localhost:5000/api/auctions"
+            }
+        },
+        {
+            "name": "5. GET auctions - filter by category only (case-insensitive)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Returns 200 with only Automatic auctions\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "    const data = pm.response.json();",
+                            "    pm.expect(data).to.be.an(\"array\").that.is.not.empty;",
+                            "    data.forEach(a => {",
+                            "        pm.expect(a.category.toLowerCase()).to.eql(\"automatic\");",
+                            "    });",
+                            "    const ids = data.map(a => a.id);",
+                            "    pm.expect(ids).to.include(pm.environment.get(\"rk14AutoId\"));",
+                            "    pm.expect(ids).to.not.include(pm.environment.get(\"rk14ManualId\"));",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions?category=automatic"
+            }
+        },
+        {
+            "name": "6. GET auctions - filter by status=ongoing",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Returns 200 with only ongoing auctions\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "    const data = pm.response.json();",
+                            "    pm.expect(data).to.be.an(\"array\").that.is.not.empty;",
+                            "    data.forEach(a => {",
+                            "        pm.expect(a.ended).to.eql(false);",
+                            "        pm.expect(a.status).to.eql(\"ongoing\");",
+                            "    });",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions?status=ongoing"
+            }
+        },
+        {
+            "name": "7. GET auctions - filter by status=ended",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Returns 200 with only ended auctions\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "    const data = pm.response.json();",
+                            "    pm.expect(data).to.be.an(\"array\");",
+                            "    data.forEach(a => {",
+                            "        pm.expect(a.ended).to.eql(true);",
+                            "        pm.expect(a.status).to.eql(\"ended\");",
+                            "    });",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions?status=ended"
+            }
+        },
+        {
+            "name": "8. GET auctions - filter by status=not_started",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Returns 200 with only not_started auctions\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "    const data = pm.response.json();",
+                            "    pm.expect(data).to.be.an(\"array\");",
+                            "    data.forEach(a => {",
+                            "        pm.expect(a.ended).to.eql(false);",
+                            "        pm.expect(a.status).to.eql(\"not_started\");",
+                            "    });",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions?status=not_started"
+            }
+        },
+        {
+            "name": "9. GET auctions - filter by category and status together",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Returns 200 with auctions matching both category and status\", function () {",
+                            "    pm.response.to.have.status(200);",
+                            "    const data = pm.response.json();",
+                            "    pm.expect(data).to.be.an(\"array\").that.is.not.empty;",
+                            "    data.forEach(a => {",
+                            "        pm.expect(a.category.toLowerCase()).to.eql(\"automatic\");",
+                            "        pm.expect(a.status).to.eql(\"ongoing\");",
+                            "    });",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions?category=Automatic&status=ongoing"
+            }
+        },
+        {
+            "name": "10. GET auctions - invalid category returns 400",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Invalid category returns 400 Bad Request\", function () {",
+                            "    pm.response.to.have.status(400);",
+                            "    pm.expect(pm.response.json().message).to.be.a(\"string\");",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions?category=Electric"
+            }
+        },
+        {
+            "name": "11. GET auctions - invalid status returns 400",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Invalid status returns 400 Bad Request\", function () {",
+                            "    pm.response.to.have.status(400);",
+                            "    pm.expect(pm.response.json().message).to.be.a(\"string\");",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": "http://localhost:5000/api/auctions?status=invalid"
+            }
+        },
+        {
+            "name": "12. Logout (clean up)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test(\"Logout returns 204 No Content\", function () {",
+                            "    pm.response.to.have.status(204);",
+                            "});"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "http://localhost:5000/api/auth/login"
+            }
+        }
+    ]
+}
