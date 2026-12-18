@@ -2,7 +2,7 @@
 
 Den här planen beskriver vad vi testar i Simple Auctions, varför vi testar det och vad vi har hittat. Reglerna vi testar mot finns i `docs/AuctionRules.md`. Pipelinen beskrivs i `docs/ci-cd-revision.md`.
 
-Senast uppdaterad: 2026-12-17
+Senast uppdaterad: 2026-12-18
 
 ## 1. Vad vi verifierar och vilka risker vi prioriterar
 
@@ -13,7 +13,7 @@ Senast uppdaterad: 2026-12-17
 | 3 | Någon gör något som den inte får göra, till exempel avbryter en auktion utan att vara admin | En enda användare kan förstöra en auktion för alla | Enhetstester, manuella tester och API-tester av 401 och 403, både för att avbryta en auktion och för inloggning och utloggning |
 | 4 | Lösenord eller anslutningsuppgifter läcker | Konton och data kan bli stulna | Lösenord sparas som hashar, hemligheter ligger utanför koden och Gitleaks körs i CI |
 | 5 | Den driftsatta versionen fungerar inte efter en deploy | Ingen kan använda tjänsten | Röktestet kontrollerar `/health` och `/api/auctions` efter varje deploy |
-| 6 | Listor, sortering eller filter visar fel auktioner | Förvirrande, men ingen data förstörs | Enhetstester och manuella tester |
+| 6 | Listor, sortering eller filter visar fel auktioner | Förvirrande, men ingen data förstörs | Enhetstester, API-tester och manuella tester |
 
 Risk 1–3 kommer först eftersom de påverkar vem som vinner och vem som får göra vad.
 
@@ -29,6 +29,11 @@ Risk 1–3 kommer först eftersom de påverkar vem som vinner och vem som får g
 | Röktest | `/health` och `/api/auctions` på det driftsatta API:et | Visar att appen och databasen svarar | Efter varje deploy |
 
 De flesta av våra tester är enhetstester, eftersom de är snabba och visar exakt vilken regel som är trasig. Integrationstesterna och API-testerna är färre, eftersom de är långsammare.
+
+**Testtekniker.** Vi använder ekvivalensklasser och gränsvärden för att välja testdata:
+
+- **Ekvivalensklasser:** `Automatic` och `Manual` är giltiga kategorier. Alla andra värden är ogiltiga, så det räcker att testa några av dem, till exempel `Electric`.
+- **Gränsvärden:** 64 och 65 tecken före `@`, 128 och 129 tecken i lösenordet, ett första bud på startpriset och ett under det, och ett bud exakt vid `endTime`.
 
 ## 3. Testdata och testmiljö
 
@@ -65,7 +70,8 @@ Från [körning 50186845961](https://github.com/noxsaid/simple-auctions/actions/
 | Inloggning gav 500 när det sparade lösenordet inte var en giltig hash | Koden och gammal testdata | Åtgärdat, ger 401, med enhetstest |
 | En auktion som inte hade börjat visades som `ongoing` | Koden: bara sluttiden kontrollerades | Åtgärdat före merge (PR #21), med enhetstester |
 | Registrering gav 400 i stället för 201 i CI | Testdata: en ogiltig e-post låg kvar i Postman-anropet | Åtgärdat |
-| Många Postman-tester misslyckades efter att ett nytt anrop lagts till | Testet: samlingen slutade inte utloggad | Åtgärdat, den loggar nu ut i slutet |
+| 13 Postman-kontroller misslyckades samtidigt, med 500 efter ungefär fyra sekunder | Miljön: MySQL-containern hade stannat | Åtgärdat, alla gröna när databasen startades igen |
+| Postman-samlingen slutade inloggad, vilket kunde påverka nästa samling | Testet: utloggning saknades i slutet. Upptäcktes i en granskning | Åtgärdat, den loggar nu ut i slutet |
 | CI stannade innan testerna började (429 från Docker Hub) | Miljön: MySQL-imagen kunde inte laddas ner | Godkänd när vi körde samma commit igen |
 | Att avbryta en auktion gav 500 på en dator | Miljön: den lokala tabellen var gammal och saknade kolumner | Inget fel i koden |
 | Postman-samlingarna för sortering, filtrering och att visa en auktion gav 400 | Testet: samlingarna var inaktuella, eftersom CI inte körde dem | Åtgärdat (PR #28). Körs i CI sedan PR #30, 35 av 35 kontroller godkända |
@@ -91,3 +97,4 @@ Ett test som aldrig kan bli rött är värdelöst. Därför har vi förstört sa
 6. **Röktestet körs efter driftsättningen.** Det upptäcker fel, men den förra versionen kommer inte tillbaka automatiskt.
 7. **Databasändringar görs för hand.** Om `script.sql` ändras måste någon uppdatera molndatabasen före merge.
 8. **Lint varnar bara.** Den stoppar inte en PR.
+9. **`GET /api/users/me/bids` saknar API-test.** Databasfrågan testas med ett integrationstest, och åtkomstreglerna har testats manuellt. Inget automatiskt test anropar själva endpointen.

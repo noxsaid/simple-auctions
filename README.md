@@ -1,6 +1,6 @@
 # Simple Auctions
 
-En liten startpunkt för kursprojektet i **Test, integration, leverans**. C#/.NET 10 Minimal API, MySQL och explicita SQL-frågor med MySqlConnector. Strukturen följer [MovieAPI](https://github.com/no92one/MovieAPI) och kursguiderna om REST och sessionsinloggning.
+Ett auktions-API för bilar, byggt av Grupp 3 i kursen **Test, integration, leverans**. C#/.NET 10 Minimal API, MySQL och explicita SQL-frågor med MySqlConnector. Strukturen följer [MovieAPI](https://github.com/no92one/MovieAPI) och kursguiderna om REST och sessionsinloggning.
 
 ## Kom igång
 
@@ -37,10 +37,13 @@ API:et kör på `http://localhost:5000` med den medföljande utvecklingsprofilen
 | `DTOs/` | Data in till API:et och användarsvar utan lösenordshash |
 | `Endpoints/` | HTTP, session, grundvalidering och svar |
 | `Repositories/` | Parameteriserad SQL och mappning från MySQL |
-| `Rules/BidRules.cs` | Budregler som kan testas utan databas |
+| `Rules/` | Regler för bud, vinnare, filtrering och sortering som kan testas utan databas |
 | `Database/script.sql` | Databas och tre tabeller |
+| `SimpleAuctions.Tests/` | Enhetstester och integrationstester |
+| `postman/` | API-tester som körs med Newman i CI |
+| `docs/` | Auktionsregler, testplan, testmanus och CI/CD-dokument |
 
-En budläggning går från endpoint till BidRepository, som kontrollerar att auktionen finns, anropar `BidRules.Validate(amount)` och sparar budet. Budreglerna är avsiktligt ofullständiga: studenterna ska undersöka och vidareutveckla dem.
+En budläggning går från endpoint till `BidRepository`, som kontrollerar att auktionen finns och inte är avbruten, anropar `BidRules.Validate` och sparar budet. Alla regler finns i [docs/AuctionRules.md](docs/AuctionRules.md).
 
 ## Databas och regler
 
@@ -70,10 +73,12 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | --- | --- | --- |
 | POST | /api/users | Registrera användare |
 | GET | /api/users/{id} | Visa egen användare (inloggning krävs) |
+| GET | /api/users/me/bids | Lista auktioner man har lagt bud på (inloggning krävs) |
 | POST | /api/auth/login | Logga in |
 | GET | /api/auth/login | Kontrollera inloggning |
 | DELETE | /api/auth/login | Logga ut |
-| GET | /api/auctions | Lista auktioner (stödjer `?category=Automatic` eller `?category=Manual`) |
+| GET | /api/auctions | Lista auktioner (stödjer `?category=` och `?status=`) |
+| GET | /api/auctions/active | Lista pågående auktioner (stödjer `?sort=`) |
 | GET | /api/auctions/myauction | Lista inloggad säljares egna auktioner inklusive `state` (inloggning krävs) |
 | GET | /api/auctions/{id} | Visa auktion, bud och resultat |
 | POST | /api/auctions | Skapa auktion (inloggning krävs) |
@@ -95,8 +100,8 @@ Samma format används för registrering och inloggning.
   "description": "Välskött kombi med full servicehistorik",
   "startPrice": 45000,
   "category": "Automatic",
-  "startTime": "2026-12-15T12:00:00Z",
-  "endTime": "2026-12-22T12:00:00Z"
+  "startTime": "2026-01-01T12:00:00Z",
+  "endTime": "2030-01-01T12:00:00Z"
 }
 ```
 
@@ -196,7 +201,7 @@ Nya bud läggs via `POST /api/auctions/{id}/bids` genom att skicka beloppet i JS
 
 Innan ett bud sparas kontrolleras alla vilkor i `BidRules.Validate`. Auktionen måste ha startat och får inte ha avslutats och en säljare får inte lägga bud på sin egen auktion. Själva bud måste vara större än noll och ha högst två decimaler. Det första budet på en auktion måste vara minst lika högt som startpriset medan alla efter följande bud måste vara högre än det nuvarande högsta budet. Om någon av dessa regler bryts returneras `400 Bad Request` med ett förklarande felmeddelande. När alla regler är uppfyllda sparas budet i databasen och API:et svarar med `201 Created` samt det skapade budobjektet.
 
-Logiken för budgivningen testas både med enhetstester (Xunit) och integrationstester. Enhetstesterna verifierar budreglerna och endpoint svaren utan databas och körs med `dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~BidRules|FullyQualifiedName~BidEndpoints"`. Integrationstesterna i `BidRepositoryTests` testar hela flödet mot MySQL-testdatabasen och körs med `dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~BidRepositoryTests"`. Det finns ocskå Postman-collectionen `postman/bids.postman_collection.json` som kan importeras i Postman eller köras när API:et och databasen är igång.
+Logiken för budgivningen testas både med enhetstester (Xunit) och integrationstester. Enhetstesterna verifierar budreglerna och endpoint svaren utan databas och körs med `dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~BidRules|FullyQualifiedName~BidEndpoint"`. Integrationstesterna i `BidRepositoryTests` testar hela flödet mot MySQL-testdatabasen och körs med `dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName~BidRepositoryTests"`. Det finns också Postman-collectionen `postman/bids.postman_collection.json` som kan importeras i Postman eller köras när API:et och databasen är igång.
 
 ## Aktiva auktioner, auktionsresultat och filtrering (Kort 13, 14 och 15)
 
@@ -211,7 +216,7 @@ Logiken för budgivningen testas både med enhetstester (Xunit) och integrations
 - Ogiltigt värde på `category` eller `status` ger `400 Bad Request`.
 
 #### Lista aktiva auktioner med sortering (`GET /api/auctions/active`)
-- Publik endpoint som returnerar pågående auktioner (`startTime <= now < endTime`).
+- Publik endpoint som returnerar pågående auktioner som inte är avbrutna (`startTime <= now < endTime`).
 - Stödjer valfri sortering med `?sort=endingSoon` (standard, närmast sluttid först), `?sort=priceAsc` (lägsta aktuella pris eller startpris först), `?sort=priceDesc` (högsta aktuella pris eller startpris först) eller `?sort=newest` (högsta ID först).
 - Ogiltigt värde på `sort` ger `400 Bad Request`.
 
@@ -259,4 +264,4 @@ dotnet test SimpleAuctions.Tests --filter "FullyQualifiedName!~RepositoryTests"
 
 Sessionsinloggningen följer kursens pedagogiska exempel med `HttpContext.Session`. Lösenord hashats med ASP.NET Cores `PasswordHasher`, och hash returneras aldrig till klienten. Sessioner finns i processens minne, försvinner vid omstart och delas inte mellan instanser. Produktionsläge kräver HTTPS för cookien. Produktionsautentisering, sessionsrotation, CSRF-skydd och inloggningsbegränsning behöver behandlas före verklig användning. 
 
-Vidareutveckla startpunkten med testning, dokumentation och små funktionella steg enligt projektuppgiften.
+Fler kända begränsningar och kvarvarande risker finns i [docs/test-plan.md](docs/test-plan.md).
