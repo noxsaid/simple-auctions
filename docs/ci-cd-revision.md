@@ -40,7 +40,7 @@ Den här filen går igenom vår pipeline (`.github/workflows/ci.yml`) mot lärar
 7. **Byggartefakt vid push till dev.** Ett nytt jobb, *Build artifact*, körs bara efter merge till dev när API-testerna är gröna. Det kör `dotnet publish -c Release` och sparar resultatet som artefakten `simple-auctions-api` i 30 dagar. Render bygger sin egen version från vår Dockerfile, så artefakten används inte i driftsättningen.
 8. **Driftsättning och röktest från CI.** Efter merge till dev startar jobbet *Deploy to Render* när alla checks är gröna. Det väntar tills den nya versionen är live och kontrollerar sedan `/health` och `/api/auctions`. Det andra anropet visar att databasen svarar. Auto-Deploy i Render är avstängt, så att varje merge bara driftsätts en gång.
 
-Jobbnamnen `Unit tests` och `API tests` är oförändrade, eftersom de är obligatoriska checks i våra rulesets.
+Våra rulesets på `dev` och `main` kräver fyra gröna checks: `Unit tests`, `API tests`, `Security scan` och `CodeQL`. De två sista lades till den 18 december, eftersom GitHub kan räkna överhoppade tester som godkända när *Security scan* är röd.
 
 **Bevis:** körning [49283206171](https://github.com/noxsaid/simple-auctions/actions/runs/49283206171) (PR #7): Unit tests 12/12, integrationstest 1/1 mot MySQL, Newman 25 assertions med 0 fel.
 
@@ -48,8 +48,7 @@ Jobbnamnen `Unit tests` och `API tests` är oförändrade, eftersom de är oblig
 
 | Jobb | PR till dev | Push till dev | PR dev → main | Push till main |
 |---|---|---|---|---|
-| Hemlighetsskanning, NuGet-audit, CodeQL | ✓ | ✓ | ✓ | — |
-| Kompilering och enhetstester | ✓ | ✓ | ✓ (krävs) | — |
+| Hemlighetsskanning, NuGet-audit, CodeQL | ✓ | ✓ | ✓ (krävs) | — || Kompilering och enhetstester | ✓ | ✓ | ✓ (krävs) | — |
 | Integrationstester mot testdatabas | ✓ | ✓ | ✓ (krävs) | — |
 | API-tester med Newman | ✓ | ✓ | ✓ (krävs) | — |
 | Formatering och lint | ✓ (varnar, blockerar inte) | — | ✓ (varnar) | — |
