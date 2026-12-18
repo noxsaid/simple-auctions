@@ -70,3 +70,7 @@ Jobbnamnen `Unit tests` och `API tests` är oförändrade, eftersom de är oblig
 | Gamla formateringsfel, lint blockerar inte | Kvalitetsskuld (passiv) | Alla kör `dotnet format` innan PR. När branscherna är mergade: ta bort `continue-on-error` så lint blockerar |
 | `AuctionRepositoryTests` utanför CI, hårdkodat lösenord | Testskuld (aktiv) | Åtgärdad (PR #12) |
 | Inget automatiskt röktest | Designskuld (aktiv) | Åtgärdad (PR #25) |
+
+## Regel för dependency gate
+
+Om NuGet-auditen hittar ett paket med en känd sårbarhet, oavsett allvarlighetsgrad, blir *Security scan* röd. Det gäller även indirekta paket. Då körs varken testerna eller driftsättningen, och versionen levereras inte förrän paketet är uppdaterat eller borttaget.
