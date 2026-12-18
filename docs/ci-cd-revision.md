@@ -56,6 +56,12 @@ Jobbnamnen `Unit tests` och `API tests` är oförändrade, eftersom de är oblig
 | Bygg artefakt | — | ✓ | — | — |
 | Driftsätt och röktest | — | ✓ | — | — |
 
+
+## Regel för sårbara paket
+
+En känd sårbarhet i ett NuGet-paket, direkt eller transitivt, stoppar leveransen. Jobbet *Security scan* blir rött, och då körs varken testerna eller driftsättningen till Render. Paketet ska uppdateras eller bytas ut innan vi kan leverera.
+
+
 ## Vad vi medvetet inte gör än (och varför)
 
 - **Integrationstester redan på PR till dev.** Matrisen säger "vid behov". Vi kör dem på varje PR eftersom de tar under en sekund och MySQL-containern ändå startas för API-testerna. Felen hittas då före merge i stället för efter.
